@@ -1,0 +1,30 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "blipse",
+  "main": "src/worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    "directory": "dist/web",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/media/*", "/mcp"]
+  },
+  "d1_databases": [{ "binding": "DB", "database_name": "blipse", "database_id": "73c977c7-42bd-4738-8ecf-3e50301446e0", "migrations_dir": "migrations" }],
+  // Media lives in KV until R2 is enabled on the account. Then swap to:
+  // "r2_buckets": [{ "binding": "MEDIA_R2", "bucket_name": "blipse-media" }]
+  "kv_namespaces": [{ "binding": "MEDIA_KV", "id": "2f30329cd9b24f7faa7418bff474ed7c" }],
+  "ai": { "binding": "AI" },
+  "vars": {
+    "AI_DAILY_NEURON_BUDGET": "6000",
+    "MODEL_DECIDE": "@cf/cloudflare/clef-2",
+    "MODEL_EXTRACT": "@cf/cloudflare/clairic",
+    "MODEL_DESCRIBE": "@cf/google/gemma-4-26b-a4b-it"
+  },
+  // One cron: finish skipped tagging and look for themes, every 6 hours.
+  "triggers": { "crons": ["17 */6 * * *"] },
+  "observability": { "enabled": true }
+  // Secret, not in this file: BLIPSE_TOKEN (wrangler secret put BLIPSE_TOKEN)
+}

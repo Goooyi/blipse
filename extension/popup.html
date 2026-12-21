@@ -1,0 +1,17 @@
+<!doctype html>
+<meta charset="utf-8" />
+<style>
+  body { font: 14px system-ui, sans-serif; width: 300px; margin: 14px; color: #1b1b1f; }
+  h1 { font-size: 16px; margin: 0 0 10px; display: flex; gap: 8px; align-items: center; }
+  .dot { width: 14px; height: 14px; border-radius: 50%; background: #f08cba; box-shadow: 7px -5px 0 -3px #94c9f5; }
+  textarea { width: 100%; box-sizing: border-box; min-height: 60px; border-radius: 8px; border: 1px solid #ccc; padding: 6px; font: inherit; }
+  button { width: 100%; margin-top: 8px; padding: 8px; border: 0; border-radius: 8px; background: #1b1b1f; color: #fff; font: inherit; cursor: pointer; }
+  .muted { color: #666; font-size: 12px; margin-top: 8px; }
+  a { color: inherit; }
+</style>
+<h1><span class="dot"></span>Blipse</h1>
+<textarea id="note" placeholder="Note (optional)"></textarea>
+<button id="save">Save this tab</button>
+<div class="muted" id="status">Saves the page's preview image, or what's on screen. Right-click an image or video to save just that.</div>
+<div class="muted"><a href="options.html" target="_blank">Settings</a> · <a id="open" href="#" target="_blank">Open Blipse</a></div>
+<script type="module" src="popup.js"></script>

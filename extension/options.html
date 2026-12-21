@@ -1,0 +1,17 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Blipse settings</title>
+<style>
+  body { font: 14px system-ui, sans-serif; max-width: 460px; margin: 40px auto; color: #1b1b1f; }
+  label { display: block; margin-top: 14px; font-weight: 600; }
+  input { width: 100%; box-sizing: border-box; padding: 8px; border-radius: 8px; border: 1px solid #ccc; font: inherit; margin-top: 4px; }
+  button { margin-top: 16px; padding: 8px 16px; border: 0; border-radius: 8px; background: #1b1b1f; color: #fff; font: inherit; cursor: pointer; }
+  .muted { color: #666; font-size: 13px; }
+</style>
+<h1>Blipse</h1>
+<p class="muted">Where your Blipse lives, and the token that opens it. Both stay in this browser.</p>
+<label>Address <input id="server" placeholder="https://blipse.yourname.workers.dev" /></label>
+<label>Token <input id="token" type="password" /></label>
+<button id="save">Save and test</button>
+<p class="muted" id="status"></p>
+<script type="module" src="options.js"></script>

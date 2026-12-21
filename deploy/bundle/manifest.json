@@ -1,0 +1,89 @@
+{
+  "built_at": "2026-12-21T16:05:03.178Z",
+  "files": [
+    {
+      "path": "web/assets/Tooltip-BW6VU_TF.js",
+      "size": 3158,
+      "sha256": "9922a822404fbdfb1a49eaa5330549c21db41cc8e860d967e325792a4383f91e",
+      "type": "application/javascript"
+    },
+    {
+      "path": "web/assets/cutText-l9rBn-wm.js",
+      "size": 1272,
+      "sha256": "44d38ad4a5c59dab06e1478a83861bbbd706780913149b08259aae813701ea0b",
+      "type": "application/javascript"
+    },
+    {
+      "path": "web/assets/figtree-latin-400-normal-g7Dtegnw.woff2",
+      "size": 11384,
+      "sha256": "8f98dd642986f1fa39c45b89665a57372897c235b36028e0e4a136e43dc5f8ab",
+      "type": "font/woff2"
+    },
+    {
+      "path": "web/assets/figtree-latin-500-normal-BWnGEVsr.woff2",
+      "size": 11432,
+      "sha256": "953a6a4294b1205a1b4d4b9e5529478e8c9e1c5a67a9aa24a551414cd85b6f51",
+      "type": "font/woff2"
+    },
+    {
+      "path": "web/assets/figtree-latin-600-normal-Cv_xCTDl.woff2",
+      "size": 11544,
+      "sha256": "367d713287918784702563518f59239989da815c80d3c7337686b9816635a08b",
+      "type": "font/woff2"
+    },
+    {
+      "path": "web/assets/figtree-latin-700-normal-th6qEP7c.woff2",
+      "size": 11376,
+      "sha256": "7ec4f08d09f91d349917dd6592f6aaae66d8fe1bbd58fa24707961e79236616e",
+      "type": "font/woff2"
+    },
+    {
+      "path": "web/assets/figtree-latin-ext-400-normal-CXAzuTZb.woff2",
+      "size": 6188,
+      "sha256": "3f58126100ed4da09c54adcfb8fa9f642be69101d1e18dc4c0a5489ee9b904c5",
+      "type": "font/woff2"
+    },
+    {
+      "path": "web/assets/figtree-latin-ext-500-normal-Du0rIuHj.woff2",
+      "size": 6156,
+      "sha256": "65f0ca6dc939a76e0d63fd7b1fae1039d0a8963d2ce68a00ec20122a452e3b08",
+      "type": "font/woff2"
+    },
+    {
+      "path": "web/assets/figtree-latin-ext-600-normal-DJlfifZj.woff2",
+      "size": 6240,
+      "sha256": "066f04a662a3b3f740f2e711548003e12c2475375e58a59477aa440c8fd03a17",
+      "type": "font/woff2"
+    },
+    {
+      "path": "web/assets/figtree-latin-ext-700-normal-CS4sQkGV.woff2",
+      "size": 6172,
+      "sha256": "b3252ef48dfbfc51b2e7eecb4de8414dec694c4c83a16ef7afd319796235ef72",
+      "type": "font/woff2"
+    },
+    {
+      "path": "web/assets/index-BAH5CoKU.js",
+      "size": 892900,
+      "sha256": "a55024601c9b9c04b13dee30b01f558c11700614a24fc79b8bb1b1bed1b7bde8",
+      "type": "application/javascript"
+    },
+    {
+      "path": "web/assets/index-fS5YJqYw.css",
+      "size": 388848,
+      "sha256": "f0e4b5cf0894472b42672a1f1faa1bb177f0785c2f01ab0ea87ca86921b1b34e",
+      "type": "text/css"
+    },
+    {
+      "path": "web/index.html",
+      "size": 649,
+      "sha256": "7e8a3dc9a5e4294bd41b0d4e791b5e84b3c98a055ccd734c01379a2f1821bb79",
+      "type": "text/html"
+    },
+    {
+      "path": "worker.js",
+      "size": 178817,
+      "sha256": "c6122548040f62ca7eb45482de4a404feb052896465110d33d7222bf3a3f8455",
+      "type": "application/javascript"
+    }
+  ]
+}

@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "about": "The Blipse vocabulary contract. The tagger (Clef + the vision LLM) writes with these words, and the search API and the MCP tools read with them. Edit this file to change how 'feel' is expressed everywhere. Terms are lowercase; synonyms are what people (and agents) might type instead.",
+  "kinds": {
+    "color": "A color palette or a color combination is the point of the save",
+    "typography": "Lettering, a typeface, or type layout is the point",
+    "layout": "How a page, screen or poster is arranged",
+    "ui": "An app or web interface, a component or an interaction",
+    "motion": "Animation, video, transitions, or something that moves",
+    "product": "A physical product, object or piece of merchandise",
+    "packaging": "Packaging, labels, boxes or unboxing",
+    "brand": "A logo, brand identity or mascot",
+    "illustration": "A drawing, illustration, 3D render or artwork",
+    "photo": "A photograph valued for its mood, scene or styling",
+    "copy": "Words: a headline, a quote, a tagline or a post's text"
+  },
+  "sections": {
+    "taste": "General taste and aesthetic direction",
+    "visual-library": "A visual reference to reuse in design work",
+    "features": "An idea for a product feature",
+    "market": "A competitor, market signal or pricing reference",
+    "growth": "Marketing, social posts, ads, launch or community ideas",
+    "build": "Engineering, tools, architecture or how something is built",
+    "store": "Products to sell or merchandising for the store"
+  },
+  "sources": ["x", "instagram", "tiktok", "pinterest", "dribbble", "behance", "youtube", "are.na", "web", "upload"],
+  "feel": [
+    { "term": "playful", "means": "fun, light-hearted, a bit silly", "synonyms": ["fun", "whimsical", "cheerful", "quirky"] },
+    { "term": "toy-like", "means": "looks like a toy: rounded, glossy, chunky, collectible", "synonyms": ["toylike", "toy", "chunky", "squishy", "puffy", "inflated"] },
+    { "term": "calm", "means": "quiet, slow, restful, lots of space", "synonyms": ["serene", "peaceful", "zen", "soft", "quiet"] },
+    { "term": "minimal", "means": "few elements, restrained, nothing extra", "synonyms": ["minimalist", "simple", "clean", "sparse"] },
+    { "term": "maximal", "means": "dense, layered, a lot going on on purpose", "synonyms": ["maximalist", "busy", "loud", "dense"] },
+    { "term": "luxe", "means": "premium, expensive-feeling, refined", "synonyms": ["luxury", "premium", "high-end", "elegant", "refined"] },
+    { "term": "raw", "means": "unpolished, brutalist, exposed structure", "synonyms": ["brutalist", "gritty", "rough", "unpolished"] },
+    { "term": "retro", "means": "evokes an earlier decade", "synonyms": ["vintage", "nostalgic", "y2k", "70s", "80s", "90s"] },
+    { "term": "futuristic", "means": "sci-fi, techy, forward-looking", "synonyms": ["sci-fi", "techy", "cyber", "chrome", "space"] },
+    { "term": "organic", "means": "natural shapes and materials, earthy", "synonyms": ["natural", "earthy", "botanical", "handmade"] },
+    { "term": "warm", "means": "warm tones and an inviting, cosy mood", "synonyms": ["cozy", "cosy", "inviting", "sunny"] },
+    { "term": "cool", "means": "cool tones, crisp, detached", "synonyms": ["icy", "crisp", "blue"] },
+    { "term": "pastel", "means": "soft, light, low-saturation colors", "synonyms": ["soft colors", "baby", "candy"] },
+    { "term": "vivid", "means": "bright, saturated, high-energy colors", "synonyms": ["bright", "saturated", "neon", "bold color", "colorful"] },
+    { "term": "monochrome", "means": "one color or black and white", "synonyms": ["black and white", "b&w", "grayscale", "mono"] },
+    { "term": "dark", "means": "dark backgrounds, moody, low-key lighting", "synonyms": ["moody", "noir", "night", "dim"] },
+    { "term": "bold-type", "means": "big, heavy or expressive typography", "synonyms": ["chunky serif", "heavy type", "big type", "display type", "expressive type"] },
+    { "term": "editorial", "means": "magazine-like layout and typography", "synonyms": ["magazine", "print", "journalistic"] },
+    { "term": "handcrafted", "means": "made by hand, textured, imperfect", "synonyms": ["handmade", "hand-drawn", "crafty", "imperfect", "sketchy"] },
+    { "term": "glossy", "means": "shiny, reflective, polished surfaces", "synonyms": ["shiny", "reflective", "glass", "liquid", "chrome"] },
+    { "term": "tactile", "means": "makes you want to touch it: texture, material", "synonyms": ["textured", "material", "fabric", "grainy"] },
+    { "term": "cute", "means": "adorable, kawaii, characters with faces", "synonyms": ["kawaii", "adorable", "sweet"] },
+    { "term": "clever", "means": "a smart idea or twist is the point", "synonyms": ["witty", "smart", "ingenious", "concept"] },
+    { "term": "cinematic", "means": "film-like framing, light and drama", "synonyms": ["filmic", "dramatic", "movie"] }
+  ]
+}
