@@ -99,14 +99,14 @@ Suggestions show in the web app's *Curator* tab and go out as `suggestion.create
 
 Limits are Cloudflare's Workers Free plan as documented on 2026-12-21. On the free plan, going over a limit makes calls fail until 00:00 UTC; it does not bill.
 
-**Workers AI (10,000 neurons/day free; 1,000 neurons = $0.011).** Model prices from the catalog: Clef-2 $0.24/M input tokens, Clairic $0.10/M input, Gemma 4 26B $0.10/M input + $0.30/M output. Measured on the deployed Worker, one image save costs about **NEURONS_PER_SAVE neurons** (see the measurement in the README). Blipse caps itself at **6,000 neurons/day** (`AI_DAILY_NEURON_BUDGET`), checked before every call and recorded in the `usage` table, which leaves 4,000 of the free 10,000 for anything else on the account. At that cap it tags about **SAVES_PER_DAY saves a day**; saves beyond that wait as *pending* and the curator tags them on a later day.
+**Workers AI (10,000 neurons/day free; 1,000 neurons = $0.011).** Model prices from the catalog: Clef-2 $0.24/M input tokens, Clairic $0.10/M input, Gemma 4 26B $0.10/M input + $0.30/M output. Measured on the deployed Worker on 2026-12-21 (three test images, ~1,000 image tokens each), one save costs about **110 neurons**: Clef-2 ~83 (it asks 26 questions about the image), Clairic ~16, Gemma ~9. Blipse caps itself at **6,000 neurons/day** (`AI_DAILY_NEURON_BUDGET`), checked before every call and recorded in the `usage` table, which leaves 4,000 of the free 10,000 for anything else on the account. At that cap it tags about **55 saves a day**; saves beyond that wait as *pending* and the curator tags them on a later day. To tag more for the same budget, set `MODEL_DECIDE` to `@cf/cloudflare/clef-flash` (about 6× cheaper; in a side-by-side test its feel scores were noticeably less sure), which brings a save to roughly 35 neurons, about 170 saves a day.
 
 **Everything else, per save:**
 
 | Resource | Free limit | One save uses | Saves/day before the limit |
 | --- | --- | --- | --- |
 | Worker requests | 100,000/day | ~5 (upload, a few status polls) + 1 per image view not in browser cache | ~10,000+ |
-| Worker CPU | 10 ms per request | upload and tagging are I/O-bound; see the README for measured CPU | n/a |
+| Worker CPU | 10 ms per invocation | measured ~20 ms per tagged save (the cron run that tagged 3 saves used 61 ms); Cloudflare let it finish | see the note below |
 | KV writes | 1,000/day | 1 (2 for a video with poster) | ~1,000 |
 | KV reads | 100,000/day | 1 per image view not cached (images are served `immutable` for a year) | n/a |
 | KV storage | 1 GB | ~0.2–0.6 MB per downscaled image | ~2,000–4,000 images in total |
@@ -114,6 +114,8 @@ Limits are Cloudflare's Workers Free plan as documented on 2026-12-21. On the fr
 | D1 rows read | 5,000,000/day | a search reads a few hundred | n/a |
 | D1 storage | 5 GB | ~2 KB per item | n/a |
 | Cron triggers | 5 per account | 1 | n/a |
+
+**CPU note.** Tagging is mostly waiting on the models, but the measured CPU per tagged save (~20 ms) is above the documented 10 ms free limit, and Cloudflare still ran it to completion. If it ever starts cutting runs off, the save itself is kept and stays *pending*; the cron retries it. The fixes, in order: run the three model calls as three separate invocations (a Queue or a self service binding), or move to Workers Paid.
 
 The first ceiling you would hit is the AI cap (by design), then KV storage after a few thousand images, which is the reason to move media to R2 (10 GB free).
 
