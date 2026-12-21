@@ -9,6 +9,11 @@
   </head>
   <body>
     <div id="root"></div>
+    <script>
+      // Show startup errors on the page instead of a blank screen.
+      addEventListener('error', function (e) { var d = document.createElement('pre'); d.style.cssText = 'padding:16px;white-space:pre-wrap;font:12px monospace;color:#b00'; d.textContent = 'Blipse error: ' + (e.error && e.error.stack || e.message); document.body.appendChild(d) })
+      addEventListener('unhandledrejection', function (e) { var d = document.createElement('pre'); d.style.cssText = 'padding:16px;white-space:pre-wrap;font:12px monospace;color:#b00'; d.textContent = 'Blipse error: ' + (e.reason && e.reason.stack || e.reason); document.body.appendChild(d) })
+    </script>
     <script type="module" src="/src/web/main.tsx"></script>
   </body>
 </html>

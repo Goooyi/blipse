@@ -1,5 +1,5 @@
 {
-  "built_at": "2026-12-21T16:24:12.422Z",
+  "built_at": "2026-12-21T16:25:40.781Z",
   "files": [
     {
       "path": "testdata/lumi-lamp.jpg",
@@ -93,8 +93,8 @@
     },
     {
       "path": "web/index.html",
-      "size": 649,
-      "sha256": "3f302245deb9a611d03a3783a7c152bc69e32f220096d1d552f99189ee7b70fc",
+      "size": 1318,
+      "sha256": "340ec69b3031e05ea52c2c301dcd3d7384e3c191eb2b5d782d4e1333b202facc",
       "type": "text/html"
     },
     {
