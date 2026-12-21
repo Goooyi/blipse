@@ -9,9 +9,10 @@ rmSync(out, { recursive: true, force: true })
 mkdirSync(out, { recursive: true })
 cpSync('dist/worker/index.js', join(out, 'worker.js'))
 cpSync('dist/web', join(out, 'web'), { recursive: true })
+cpSync('testdata', join(out, 'testdata'), { recursive: true })
 
 const walk = (d) => readdirSync(d).flatMap((f) => (statSync(join(d, f)).isDirectory() ? walk(join(d, f)) : [join(d, f)]))
-const types = { js: 'application/javascript', css: 'text/css', html: 'text/html', woff2: 'font/woff2', svg: 'image/svg+xml', png: 'image/png', json: 'application/json' }
+const types = { jpg: 'image/jpeg', js: 'application/javascript', css: 'text/css', html: 'text/html', woff2: 'font/woff2', svg: 'image/svg+xml', png: 'image/png', json: 'application/json' }
 const files = walk(out).map((p) => {
   const buf = readFileSync(p)
   const path = relative(out, p).split('\\').join('/')

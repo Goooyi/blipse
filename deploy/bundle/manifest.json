@@ -1,6 +1,24 @@
 {
-  "built_at": "2026-12-21T16:05:03.178Z",
+  "built_at": "2026-12-21T16:08:08.408Z",
   "files": [
+    {
+      "path": "testdata/lumi-lamp.jpg",
+      "size": 51708,
+      "sha256": "28d5131aebc9ab403e58e3effd96f78516483e01bb49568f7536f5c72cac889b",
+      "type": "image/jpeg"
+    },
+    {
+      "path": "testdata/night-shift.jpg",
+      "size": 46331,
+      "sha256": "b56009f476b34fa5f49cf2c8e9eb623ed03b28742c51cf5a23d35e7d1f61868b",
+      "type": "image/jpeg"
+    },
+    {
+      "path": "testdata/quiet-objects.jpg",
+      "size": 65179,
+      "sha256": "838bbb00b4cc379ff1feafcb094f89794a03c924addb3077a05ac98348b1a9ce",
+      "type": "image/jpeg"
+    },
     {
       "path": "web/assets/Tooltip-BW6VU_TF.js",
       "size": 3158,
