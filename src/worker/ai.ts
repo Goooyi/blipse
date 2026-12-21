@@ -119,16 +119,6 @@ const extract = (env: Env, it: ItemRow, image?: { content_type: string; base64: 
   }, ESTIMATE.extract)
 }
 
-const DESCRIBE_SCHEMA = {
-  type: 'object',
-  properties: {
-    description: { type: 'string', description: 'One or two plain sentences on what it looks like' },
-    feel: { type: 'array', items: { type: 'string' }, description: '3 to 6 lowercase feel words' },
-    colors: { type: 'array', items: { type: 'string' }, description: 'Up to 5 plain color names, most dominant first' },
-  },
-  required: ['description', 'feel', 'colors'],
-}
-
 /** Free description + free feel words, from a small vision LLM, steered by the vocabulary contract. */
 const describe = (env: Env, it: ItemRow, dataUrl?: string) => {
   const model = env.MODEL_DESCRIBE ?? '@cf/google/gemma-4-26b-a4b-it'
@@ -137,7 +127,7 @@ const describe = (env: Env, it: ItemRow, dataUrl?: string) => {
     'Write the description as one or two concrete sentences: subject, materials, shapes, palette, type and composition. No hype, no guessing at brands.',
     'For feel words, prefer the vocabulary below. You may add a new single word or short phrase only when no vocabulary word fits.',
     contractText(),
-    'Answer as JSON only.',
+    'Reply with one JSON object and nothing else, shaped exactly like {"description": "one or two concrete sentences", "feel": ["3 to 6 lowercase words"], "colors": ["up to 5 plain color names, most dominant first"]}.',
   ].join('\n\n')
   const content: unknown[] = [{ type: 'text', text: stateText(it) }]
   if (dataUrl) content.unshift({ type: 'image_url', image_url: { url: dataUrl, detail: 'low' } })
@@ -146,10 +136,11 @@ const describe = (env: Env, it: ItemRow, dataUrl?: string) => {
       { role: 'system', content: system },
       { role: 'user', content },
     ],
-    max_tokens: 300,
+    max_tokens: 260,
     temperature: 0.3,
     chat_template_kwargs: { enable_thinking: false },
-    response_format: { type: 'json_schema', json_schema: { name: 'blipse_tags', schema: DESCRIBE_SCHEMA, strict: true } },
+    // json_object, not a strict json_schema: on Gemma 4 the strict schema ran away into whitespace in testing.
+    response_format: { type: 'json_object' },
   }, ESTIMATE.describe)
 }
 
