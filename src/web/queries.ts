@@ -2,14 +2,15 @@
  * Data layer: TanStack Query.
  *
  * What it buys Blipse (the cheap half of Linear's "feels instant"):
- * - Every list and item is cached in memory and in localStorage, so a revisit or a reload draws
+ * - Every list and item is cached in memory and in IndexedDB, so a revisit or a reload draws
  *   from the cache at once and refreshes in the background.
  * - Edits (note, boards, delete, suggestions) change the screen first and the server second,
  *   and roll back if the server says no.
  * - The library loads 60 saves at a time as you scroll.
  */
 import { keepPreviousData, MutationCache, QueryCache, QueryClient, useInfiniteQuery, useMutation, useQuery, type InfiniteData } from '@tanstack/react-query'
-import { createSyncStoragePersister } from '@tanstack/query-sync-storage-persister'
+import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister'
+import { del, get, set } from 'idb-keyval'
 import { createCollection } from '@tanstack/react-db'
 import { queryCollectionOptions } from '@tanstack/query-db-collection'
 import { api, ApiError, post, type Board, type Item, type Suggestion, type Usage, type Vocab } from './api'
@@ -37,10 +38,21 @@ export const queryClient = new QueryClient({
   },
 })
 
-export const persister = createSyncStoragePersister({ storage: window.localStorage, key: 'blipse-cache', throttleTime: 1000 })
-/** Only lists and items go to localStorage; usage numbers are always read fresh. */
+/**
+ * The browser copy lives in IndexedDB (via idb-keyval), not localStorage: localStorage holds
+ * about 5 MB of text and blocks the page while it writes; IndexedDB holds hundreds of MB and
+ * writes in the background, and it stores the cache as an object, with no JSON string step.
+ */
+export const persister = createAsyncStoragePersister({
+  storage: { getItem: (k) => get(k), setItem: (k, v) => set(k, v), removeItem: (k) => del(k) },
+  key: 'blipse-cache',
+  throttleTime: 1000,
+  serialize: (data) => data as never,
+  deserialize: (data) => data as never,
+})
+/** Only lists and items are kept in the browser; usage numbers are always read fresh. */
 export const PERSISTED = new Set(['me', 'library', 'items', 'item', 'vocab', 'tags', 'boards'])
-export const CACHE_BUSTER = 'v3'
+export const CACHE_BUSTER = 'v4'
 
 export const keys = {
   me: ['me'] as const,
@@ -167,29 +179,49 @@ export const afterSave = () =>
   Promise.all([refreshRecent(), queryClient.invalidateQueries({ queryKey: keys.allItems }), queryClient.invalidateQueries({ queryKey: keys.tags })])
 
 /** Sign-out: drop every cached byte of the library from this browser. */
-export const clearCache = () => {
+export const clearCache = async () => {
   queryClient.clear()
-  persister.removeClient()
+  await persister.removeClient()
+  localStorage.removeItem('blipse-cache') // the old localStorage copy, from before Dec 22
 }
 
 // ---- TanStack DB: the whole library as a local collection ----
 //
 // Like Linear's object pool: every save is loaded once into the browser (and kept in
-// localStorage through the Query cache), filters run locally, and edits apply at once.
+// IndexedDB through the Query cache), filters run locally, and edits apply at once.
 // Each edit goes to the server in the handlers below; if the server refuses, TanStack DB
 // rolls the edit back by itself. Text search still runs on the server (FTS5 + BM25).
 
-const LIBRARY_CAP = 5000
+const LIBRARY_CAP = 20000
+const PAGE_SIZE = 100 // keeps each request well inside the Worker's 10 ms CPU allowance on the free plan
+type Changes = { items: Item[]; deleted: string[]; more: boolean; now: number }
 
-const fetchLibrary = async ({ signal }: { signal?: AbortSignal }) => {
+const fetchAllPages = async (signal?: AbortSignal) => {
   const out: Item[] = []
   let offset: number | null = 0
   while (offset !== null && out.length < LIBRARY_CAP) {
-    const page: ItemsPage = await api<ItemsPage>(`/api/items?limit=200${offset ? `&offset=${offset}` : ''}`, { signal })
+    const page: ItemsPage = await api<ItemsPage>(`/api/items?limit=${PAGE_SIZE}${offset ? `&offset=${offset}` : ''}`, { signal })
     out.push(...page.items)
     offset = page.next_offset
   }
   return out
+}
+
+/**
+ * The first visit loads every save (100 per request). After that the copy in IndexedDB is used,
+ * and each refresh only asks the server what changed since the newest change it has seen.
+ */
+const fetchLibrary = async ({ signal }: { signal?: AbortSignal }): Promise<Item[]> => {
+  const prev = queryClient.getQueryData<Item[]>(['library'])
+  const cursor = prev?.length ? Math.max(...prev.map((i) => i.updated_at ?? i.created_at)) : 0
+  if (!prev || !cursor) return fetchAllPages(signal)
+  const ch = await api<Changes>(`/api/items/changes?since=${cursor - 2000}`, { signal }) // 2 s overlap; merging is idempotent
+  if (ch.more) return fetchAllPages(signal)
+  if (!ch.items.length && !ch.deleted.length) return prev
+  const byId = new Map(prev.map((i) => [i.id, i]))
+  for (const i of ch.items) byId.set(i.id, i)
+  for (const id of ch.deleted) byId.delete(id)
+  return [...byId.values()]
 }
 
 export const itemsCollection = createCollection(

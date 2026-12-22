@@ -211,7 +211,38 @@ export const setTags = async (
       ).bind(id, t.tag.toLowerCase().trim().slice(0, 48), t.origin, t.score ?? null),
     )
   }
-  if (stmts.length) await env.DB.batch(stmts)
+  stmts.push(env.DB.prepare('UPDATE items SET updated_at = ? WHERE id = ?').bind(Date.now(), id))
+  await env.DB.batch(stmts)
+}
+
+/**
+ * Mark items as changed, so browsers that sync with /api/items/changes pick them up.
+ * Call after any write that changes what an item shows (tags, boards) without touching its row.
+ */
+export const touchItems = async (env: Env, ids: string[]) => {
+  const now = Date.now()
+  for (let i = 0; i < ids.length; i += 90) {
+    const chunk = ids.slice(i, i + 90)
+    if (chunk.length) await env.DB.prepare(`UPDATE items SET updated_at = ? WHERE id IN (${chunk.map(() => '?').join(',')})`).bind(now, ...chunk).run()
+  }
+}
+
+/** What changed since a point in time: rows updated after it, and ids deleted after it. */
+export const changesSince = async (env: Env, since: number, limit = 500) => {
+  const { results } = await env.DB.prepare('SELECT * FROM items WHERE updated_at > ? ORDER BY updated_at ASC LIMIT ?').bind(since, limit + 1).all<ItemRow>()
+  const rows = results.slice(0, limit)
+  const ids = rows.map((r) => r.id)
+  const [tags, boards, deleted] = await Promise.all([
+    tagsFor(env, ids),
+    boardsFor(env, ids),
+    env.DB.prepare("SELECT data FROM events WHERE name = 'item.deleted' AND created_at > ?").bind(since).all<{ data: string }>(),
+  ])
+  return {
+    items: rows.map((r) => ({ ...toItem(r, tags), boards: boards.get(r.id) ?? [] })),
+    deleted: deleted.results.map((d) => (parseJson<{ id?: string }>(d.data, {}).id ?? '')).filter(Boolean),
+    // Too many changes for one answer: the browser should load the whole library again.
+    more: results.length > limit,
+  }
 }
 
 /** Append to the event log that MCP clients poll (events extension). */
@@ -237,6 +268,7 @@ export const createBoard = async (env: Env, name: string, description: string | 
     env.DB.prepare('INSERT INTO boards (id, name, description, origin, created_at) VALUES (?,?,?,?,?)').bind(id, name, description, origin, now),
     ...itemIds.map((iid) => env.DB.prepare('INSERT OR IGNORE INTO board_items (board_id, item_id, added_at) VALUES (?,?,?)').bind(id, iid, now)),
   ])
+  await touchItems(env, itemIds)
   return id
 }
 
@@ -246,4 +278,5 @@ export const addToBoard = async (env: Env, boardId: string, itemIds: string[]) =
   await env.DB.batch(
     itemIds.map((iid) => env.DB.prepare('INSERT OR IGNORE INTO board_items (board_id, item_id, added_at) VALUES (?,?,?)').bind(boardId, iid, now)),
   )
+  await touchItems(env, itemIds)
 }

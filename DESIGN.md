@@ -136,10 +136,11 @@ The first ceiling you would hit is the AI cap (by design), then KV storage after
 
 ## Web app data layer (TanStack DB + TanStack Query)
 
-- **TanStack DB holds the whole library in the browser** (`itemsCollection` in `src/web/queries.ts`): it loads every save once (200 at a time, up to 5,000), keeps it in localStorage through the Query cache, and the library view's filters (kind, feel, board) are live queries that run locally with no request. This is the Linear-style part: reads are local, so they are instant.
+- **TanStack DB holds the whole library in the browser** (`itemsCollection` in `src/web/queries.ts`). The first visit loads every save, 100 per request (about 1 KB of JSON each, so 1,000 saves is 10 requests and roughly 200 KB compressed). The copy is kept in IndexedDB through the Query cache (`idb-keyval` + the async persister). After that, each refresh calls `/api/items/changes?since=…` and gets only the saves changed since the newest change it has, plus the ids deleted since then. The library view's filters (kind, feel, board) are live queries that run locally with no request. This is the Linear-style part: reads are local, so they are instant.
+- **Change tracking**: every write that changes what a save shows bumps its `updated_at` (`touchItems` for tags and boards); deletes are read from the `item.deleted` events.
 - **Edits go through the collection**: note, boards, retag and delete change the screen at once; the collection's `onUpdate`/`onDelete` handlers call the API and then confirm the change into the synced copy. If the server refuses, TanStack DB rolls the edit back and the drawer shows why.
 - **Text search stays on the server** (FTS5 + BM25). Results are shown through their local copies, so an edit or delete shows there too.
 - **New saves and tagging**: after a save, and every 4 s while something is still being tagged, the newest 60 saves are pulled into the collection.
 - **Grid**: TanStack Virtual with `lanes` (masonry). Each card goes into the shortest column in order, its height known up front from the saved width and height, so cards never jump; only cards near the screen are in the page.
 - **Cost**: TanStack DB adds about 80 KB compressed JavaScript (its incremental query engine). The app is about 200 KB compressed in total.
-- **Later**: move the persisted copy from localStorage (about 5 MB, a few thousand saves) to IndexedDB, and fetch only what changed since the last sync instead of the whole library.
+- **Later**: show the first page while the rest of a first-visit load is still arriving.

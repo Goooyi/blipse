@@ -29,7 +29,7 @@ export function App() {
   const me = useMe()
   const [signedOut, setSignedOut] = useState(false)
   useEffect(() => {
-    const out = () => (clearCache(), setSignedOut(true))
+    const out = () => { void clearCache(); setSignedOut(true) }
     window.addEventListener('blipse:signed-out', out)
     return () => window.removeEventListener('blipse:signed-out', out)
   }, [])
@@ -38,7 +38,7 @@ export function App() {
     return <Login onDone={() => (setSignedOut(false), queryClient.setQueryData(keys.me, { ok: true }))} />
   }
   if (!me.data) return <div className="center"><Spinner size="xl" /></div>
-  return <Library onSignOut={async () => (await post('/api/logout', {}).catch(() => {}), clearCache(), location.reload())} />
+  return <Library onSignOut={async () => (await post('/api/logout', {}).catch(() => {}), await clearCache(), location.reload())} />
 }
 
 function Login({ onDone }: { onDone: () => void }) {

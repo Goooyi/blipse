@@ -2,6 +2,7 @@ export type Tag = { tag: string; origin: string; score: number | null }
 export type Item = {
   id: string
   created_at: number
+  updated_at?: number
   kind: string | null
   section: string | null
   source: string
