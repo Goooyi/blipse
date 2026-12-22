@@ -11,9 +11,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.worker.json && tsc --noEmit -p tsconfig.web.json"
   },
   "dependencies": {
-    "@astryxdesign/core": "^0.7.31",
-    "@astryxdesign/theme-neutral": "^0.7.31",
-    "@stylexjs/stylex": "^0.19.2",
+    "@base-ui/react": "^1.10.0",
     "@tanstack/query-sync-storage-persister": "^5.108.9",
     "@tanstack/react-query": "^5.108.9",
     "@tanstack/react-query-persist-client": "^5.108.9",
@@ -23,7 +21,6 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@astryxdesign/cli": "0.7.31",
     "@cloudflare/workers-types": "^5.20261217.1",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",

@@ -91,7 +91,7 @@ Suggestions show in the web app's *Curator* tab and go out as `suggestion.create
 | --- | --- | --- |
 | Server | **Hono 5.0.4** on Workers | Routes in `src/worker/index.ts` |
 | Effects | **Effect 4.2.1** | The tagging pipeline: parallel model calls, timeouts, retry with exponential backoff, typed errors (`AiError`, `BudgetExceeded`), each step's `Result` handled on its own |
-| Web | **React 19.3 + Vite 8 + Astryx 0.7.31** (Meta's design system, neutral theme) | Astryx for controls (Button, TextInput, SegmentedControl, Drawer, Dialog, Badge, Token, Banner, EmptyState); the masonry grid is plain CSS columns |
+| Web | **React 19.3 + Vite 8 + Base UI 1.10 + TanStack Query 5** | Base UI only for the dialog, drawer and segmented control (focus, keyboard, scroll lock); everything else is plain HTML and ~10 KB of CSS in `src/web/ui.tsx` and `styles.css`. Replaced Astryx on Dec 22: JavaScript went from 295 KB to 111 KB compressed, CSS from 57 KB to 3 KB, and no web fonts to download. |
 | Data | D1 + FTS5, KV (media), Workers AI, Cron Triggers, static assets | All on the free plan |
 | Extension | Chrome MV3, no build step | `extension/` |
 

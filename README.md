@@ -53,7 +53,7 @@ src/worker/ingest.ts    saving from uploads and links
 src/worker/curator.ts   themes → board suggestions, duplicate-tag merges
 src/worker/mcp.ts       MCP server + events extension (poll)
 src/worker/media.ts     media store: KV now, R2 when enabled
-src/web/                React 19 + Astryx web app
+src/web/                React 19 web app (Base UI + plain CSS, TanStack Query)
 extension/              Chrome MV3 extension
 deploy/bundle/          built output used by the first, token-less deploy (see DEPLOY.md)
 ```
