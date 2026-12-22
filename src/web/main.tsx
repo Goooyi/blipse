@@ -5,6 +5,11 @@ import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client
 import { App } from './App'
 import { CACHE_BUSTER, PERSISTED, persister, queryClient } from './queries'
 
+// The browser copy moved to IndexedDB on Dec 22: free the old localStorage copy.
+try {
+  localStorage.removeItem('blipse-cache')
+} catch {}
+
 class Boundary extends Component<{ children: ReactNode }, { error: Error | null }> {
   state = { error: null as Error | null }
   static getDerivedStateFromError(error: Error) {

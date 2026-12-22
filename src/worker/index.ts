@@ -1,6 +1,6 @@
 import { Hono } from 'hono'
 import type { Env } from './env'
-import { addToBoard, createBoard, getItem, listBoards, reindex, searchItems, setTags, tagCounts } from './db'
+import { addToBoard, changesSince, createBoard, getItem, listBoards, reindex, searchItems, setTags, tagCounts, touchItems } from './db'
 import { deleteItem, IngestError, saveFromUrl, saveUpload } from './ingest'
 import { budget, neuronsUsedToday, runTagItem } from './ai'
 import { listSuggestions, resolveSuggestion, runCurator } from './curator'
@@ -84,6 +84,13 @@ app.get('/api/usage', async (c) => {
   return c.json({ neurons_today: Math.round(used), neuron_budget: budget(c.env), free_neurons_per_day: 10000, ...counts, media: c.env.MEDIA_R2 ? 'r2' : 'kv' })
 })
 
+// Delta sync for the browser's local library: only what changed since its last look.
+app.get('/api/items/changes', async (c) => {
+  const since = Number(c.req.query('since') ?? 0)
+  if (!Number.isFinite(since) || since <= 0) return c.json({ error: 'Pass since (ms)' }, 400)
+  return c.json({ ...(await changesSince(c.env, since)), now: Date.now() })
+})
+
 app.get('/api/items', async (c) => {
   const q = c.req.query()
   const tags = c.req.queries('tag') ?? []
@@ -162,13 +169,16 @@ app.post('/api/boards/:id/items', async (c) => {
 })
 app.delete('/api/boards/:id/items/:item', async (c) => {
   await c.env.DB.prepare('DELETE FROM board_items WHERE board_id = ? AND item_id = ?').bind(c.req.param('id'), c.req.param('item')).run()
+  await touchItems(c.env, [c.req.param('item')])
   return c.json({ ok: true })
 })
 app.delete('/api/boards/:id', async (c) => {
+  const { results } = await c.env.DB.prepare('SELECT item_id FROM board_items WHERE board_id = ?').bind(c.req.param('id')).all<{ item_id: string }>()
   await c.env.DB.batch([
     c.env.DB.prepare('DELETE FROM board_items WHERE board_id = ?').bind(c.req.param('id')),
     c.env.DB.prepare('DELETE FROM boards WHERE id = ?').bind(c.req.param('id')),
   ])
+  await touchItems(c.env, results.map((r) => r.item_id))
   return c.json({ ok: true })
 })
 

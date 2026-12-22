@@ -1,6 +1,6 @@
 import { Effect } from 'effect'
 import type { Env } from './env'
-import { addToBoard, createBoard, emitEvent, reindex } from './db'
+import { addToBoard, createBoard, emitEvent, reindex, touchItems } from './db'
 import { canonicalFeel } from './vocab'
 import { newId, parseJson } from './util'
 import { budget, ESTIMATE, neuronsUsedToday, tagItem } from './ai'
@@ -110,6 +110,7 @@ export const resolveSuggestion = async (env: Env, id: string, accept: boolean) =
         ])
       }
       for (const iid of touched) await reindex(env, iid)
+      await touchItems(env, [...touched])
       result = { merged: from, into: to, items: touched.size }
     }
   }

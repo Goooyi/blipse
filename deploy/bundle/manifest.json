@@ -1,5 +1,5 @@
 {
-  "built_at": "2026-12-22T03:56:51.843Z",
+  "built_at": "2026-12-22T04:31:00.889Z",
   "files": [
     {
       "path": "testdata/lumi-lamp.jpg",
@@ -20,9 +20,9 @@
       "type": "image/jpeg"
     },
     {
-      "path": "web/assets/index-Bs5JOlk9.js",
-      "size": 651170,
-      "sha256": "b4ff06b20247ac7332b484710131ed6b024ba6d08b7cb3db7051b208efaf124c",
+      "path": "web/assets/index-BjIrxUhB.js",
+      "size": 652768,
+      "sha256": "d68cd555f251a8185385ccecd1d0ccbcbfd8bda4d957953058a0d5fbd4ec8ae2",
       "type": "application/javascript"
     },
     {
@@ -32,27 +32,27 @@
       "type": "text/css"
     },
     {
-      "path": "web/assets/ordered-source-loader-wCdV5-FK.js",
+      "path": "web/assets/ordered-source-loader-DkS5XOQs.js",
       "size": 15700,
-      "sha256": "801ca643fd7f2cecab09d9629282c2bf082b86e473844927c93c6d43b8330955",
+      "sha256": "346f05671ec55b5c67c50b39139fcd5f27d75e52c4171598b2541b441f424c9b",
       "type": "application/javascript"
     },
     {
-      "path": "web/assets/query-sync-BMsm4vyE.js",
+      "path": "web/assets/query-sync-B5i-l9kt.js",
       "size": 23703,
-      "sha256": "381ae31414845dd81b83dc77d3bd0286802b29013535b0a93449165fb527653e",
+      "sha256": "fc8b64b164b5929cdc6d0a8a42eefaa8a88dae4a63cf55d7c69ef464d2d4cdc4",
       "type": "application/javascript"
     },
     {
       "path": "web/index.html",
       "size": 1318,
-      "sha256": "82d91584d52d900287fea0861e0c3a5a609d2036d50823b2e3f5718741ab001c",
+      "sha256": "f79d1ae0cc8da06a8b680ca79972d65072298bb2946e065b0f87314ac0982e77",
       "type": "text/html"
     },
     {
       "path": "worker.js",
-      "size": 179570,
-      "sha256": "0ac22f664943535e4afd4164804c1cae06b07e7d741996b815126581b07ee19b",
+      "size": 180775,
+      "sha256": "c7bbe8ffc1904d3860cabf9df0306265a24c789684faba7a8350c08cf2dedd54",
       "type": "application/javascript"
     }
   ]
