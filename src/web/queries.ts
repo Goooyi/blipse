@@ -10,6 +10,8 @@
  */
 import { keepPreviousData, MutationCache, QueryCache, QueryClient, useInfiniteQuery, useMutation, useQuery, type InfiniteData } from '@tanstack/react-query'
 import { createSyncStoragePersister } from '@tanstack/query-sync-storage-persister'
+import { createCollection } from '@tanstack/react-db'
+import { queryCollectionOptions } from '@tanstack/query-db-collection'
 import { api, ApiError, post, type Board, type Item, type Suggestion, type Usage, type Vocab } from './api'
 
 const PAGE = 60
@@ -37,8 +39,8 @@ export const queryClient = new QueryClient({
 
 export const persister = createSyncStoragePersister({ storage: window.localStorage, key: 'blipse-cache', throttleTime: 1000 })
 /** Only lists and items go to localStorage; usage numbers are always read fresh. */
-export const PERSISTED = new Set(['me', 'items', 'item', 'vocab', 'tags', 'boards'])
-export const CACHE_BUSTER = 'v2'
+export const PERSISTED = new Set(['me', 'library', 'items', 'item', 'vocab', 'tags', 'boards'])
+export const CACHE_BUSTER = 'v3'
 
 export const keys = {
   me: ['me'] as const,
@@ -79,8 +81,9 @@ const itemsUrl = (f: Filters, offset: number) => {
 
 const anyPending = (d?: InfiniteData<ItemsPage>) => !!d?.pages.some((pg) => pg.items.some((i) => i.ai_status === 'pending'))
 
-export const useItems = (f: Filters) =>
+export const useItems = (f: Filters, enabled = true) =>
   useInfiniteQuery({
+    enabled,
     queryKey: keys.items(f),
     queryFn: ({ pageParam }) => api<ItemsPage>(itemsUrl(f, pageParam)),
     initialPageParam: 0,
@@ -101,17 +104,14 @@ const findCached = (id: string): Item | undefined => {
   }
 }
 
-export const useItem = (id: string) =>
+export const useItem = (id: string, enabled = true) =>
   useQuery({
+    enabled,
     queryKey: keys.item(id),
     queryFn: () => api<{ item: Item }>(`/api/items/${id}`).then((r) => r.item),
     placeholderData: () => findCached(id),
     refetchInterval: (q) => (q.state.data?.ai_status === 'pending' ? 2500 : false),
   })
-
-/** Warm an item's detail on hover, so the drawer opens with boards and all. */
-export const prefetchItem = (id: string) =>
-  queryClient.prefetchQuery({ queryKey: keys.item(id), queryFn: () => api<{ item: Item }>(`/api/items/${id}`).then((r) => r.item) })
 
 // ---- optimistic writes ----
 
@@ -125,76 +125,15 @@ const snapshot = (): Snapshot => [
 ]
 const restore = (s?: Snapshot) => s?.forEach(([k, v]) => queryClient.setQueryData(k, v))
 
-/** Change one item everywhere it is cached: every list page and its own entry. */
-const patchItem = (id: string, fn: (i: Item) => Item | null) => {
-  queryClient.setQueriesData<InfiniteData<ItemsPage>>({ queryKey: keys.allItems }, (d) =>
-    d && {
-      ...d,
-      pages: d.pages.map((pg) => ({
-        ...pg,
-        items: pg.items.flatMap((i) => {
-          if (i.id !== id) return [i]
-          const n = fn(i)
-          return n ? [n] : []
-        }),
-      })),
-    },
-  )
-  queryClient.setQueryData<Item>(keys.item(id), (i) => (i ? (fn(i) ?? undefined) : i))
-}
-
-const optimistic = async (apply: () => void) => {
-  await Promise.all([queryClient.cancelQueries({ queryKey: keys.allItems }), queryClient.cancelQueries({ queryKey: ['item'] })])
-  const snap = snapshot()
-  apply()
-  return snap
-}
-
-export const useSaveNote = (id: string) =>
-  useMutation({
-    mutationFn: (note: string) => api(`/api/items/${id}`, { method: 'PATCH', body: JSON.stringify({ note }) }),
-    onMutate: (note) => optimistic(() => patchItem(id, (i) => ({ ...i, note }))),
-    onError: (_e, _v, snap) => restore(snap),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: keys.item(id) }),
-  })
-
-export const useToggleBoard = (id: string) =>
-  useMutation({
-    mutationFn: ({ board, add }: { board: string; add: boolean }) =>
-      add ? post(`/api/boards/${board}/items`, { item_ids: [id] }) : api(`/api/boards/${board}/items/${id}`, { method: 'DELETE' }),
-    onMutate: ({ board, add }) =>
-      optimistic(() => {
-        patchItem(id, (i) => ({ ...i, boards: add ? [...new Set([...(i.boards ?? []), board])] : (i.boards ?? []).filter((b) => b !== board) }))
-        queryClient.setQueryData<Board[]>(keys.boards, (bs) => bs?.map((b) => (b.id === board ? { ...b, count: Math.max(0, b.count + (add ? 1 : -1)) } : b)))
-      }),
-    onError: (_e, _v, snap) => restore(snap),
-    onSettled: () => Promise.all([queryClient.invalidateQueries({ queryKey: keys.boards }), queryClient.invalidateQueries({ queryKey: keys.item(id) })]),
-  })
-
 export const useNewBoard = (id: string) =>
   useMutation({
     mutationFn: (name: string) => post<{ id: string }>('/api/boards', { name, item_ids: [id] }),
     onSuccess: ({ id: board }, name) => {
       queryClient.setQueryData<Board[]>(keys.boards, (bs) => [{ id: board, name, description: null, origin: 'user', count: 1, cover_id: id }, ...(bs ?? [])])
-      patchItem(id, (i) => ({ ...i, boards: [...(i.boards ?? []), board] }))
+      const it = itemsCollection.get(id)
+      if (it) itemsCollection.utils.writeUpdate({ id, boards: [...(it.boards ?? []), board] })
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: keys.boards }),
-  })
-
-export const useDeleteItem = () =>
-  useMutation({
-    mutationFn: (id: string) => api(`/api/items/${id}`, { method: 'DELETE' }),
-    onMutate: (id) => optimistic(() => patchItem(id, () => null)),
-    onError: (_e, _v, snap) => restore(snap),
-    onSettled: () => Promise.all([queryClient.invalidateQueries({ queryKey: keys.tags }), queryClient.invalidateQueries({ queryKey: keys.boards })]),
-  })
-
-export const useRetag = (id: string) =>
-  useMutation({
-    mutationFn: () => post(`/api/items/${id}/retag`, {}),
-    onMutate: () => optimistic(() => patchItem(id, (i) => ({ ...i, ai_status: 'pending', ai_error: null }))),
-    onError: (_e, _v, snap) => restore(snap),
-    onSettled: () => Promise.all([queryClient.invalidateQueries({ queryKey: keys.item(id) }), queryClient.invalidateQueries({ queryKey: keys.allItems })]),
   })
 
 export const useResolveSuggestion = () =>
@@ -213,6 +152,7 @@ export const useResolveSuggestion = () =>
         queryClient.invalidateQueries({ queryKey: keys.boards }),
         queryClient.invalidateQueries({ queryKey: keys.tags }),
         queryClient.invalidateQueries({ queryKey: keys.allItems }),
+        itemsCollection.utils.refetch(),
       ]),
   })
 
@@ -224,10 +164,71 @@ export const useRunCurator = () =>
 
 /** After a new save: refresh lists and counts. */
 export const afterSave = () =>
-  Promise.all([queryClient.invalidateQueries({ queryKey: keys.allItems }), queryClient.invalidateQueries({ queryKey: keys.tags })])
+  Promise.all([refreshRecent(), queryClient.invalidateQueries({ queryKey: keys.allItems }), queryClient.invalidateQueries({ queryKey: keys.tags })])
 
 /** Sign-out: drop every cached byte of the library from this browser. */
 export const clearCache = () => {
   queryClient.clear()
   persister.removeClient()
+}
+
+// ---- TanStack DB: the whole library as a local collection ----
+//
+// Like Linear's object pool: every save is loaded once into the browser (and kept in
+// localStorage through the Query cache), filters run locally, and edits apply at once.
+// Each edit goes to the server in the handlers below; if the server refuses, TanStack DB
+// rolls the edit back by itself. Text search still runs on the server (FTS5 + BM25).
+
+const LIBRARY_CAP = 5000
+
+const fetchLibrary = async ({ signal }: { signal?: AbortSignal }) => {
+  const out: Item[] = []
+  let offset: number | null = 0
+  while (offset !== null && out.length < LIBRARY_CAP) {
+    const page: ItemsPage = await api<ItemsPage>(`/api/items?limit=200${offset ? `&offset=${offset}` : ''}`, { signal })
+    out.push(...page.items)
+    offset = page.next_offset
+  }
+  return out
+}
+
+export const itemsCollection = createCollection(
+  queryCollectionOptions<Item>({
+    id: 'library',
+    queryKey: ['library'],
+    queryFn: fetchLibrary,
+    queryClient,
+    getKey: (i) => i.id,
+    staleTime: 60_000,
+    onUpdate: async ({ transaction, collection }) => {
+      for (const m of transaction.mutations) {
+        const before = m.original as Item
+        const after = m.modified as Item
+        if ((after.note ?? '') !== (before.note ?? '')) {
+          await api(`/api/items/${m.key}`, { method: 'PATCH', body: JSON.stringify({ note: after.note ?? '' }) })
+        }
+        const was = new Set(before.boards ?? [])
+        const now = new Set(after.boards ?? [])
+        for (const b of now) if (!was.has(b)) await post(`/api/boards/${b}/items`, { item_ids: [m.key] })
+        for (const b of was) if (!now.has(b)) await api(`/api/boards/${b}/items/${m.key}`, { method: 'DELETE' })
+        if (after.ai_status === 'pending' && before.ai_status !== 'pending') await post(`/api/items/${m.key}/retag`, {})
+      }
+      // Confirm: the server took it, so the change becomes the synced row.
+      collection.utils.writeBatch(() => transaction.mutations.forEach((m) => collection.utils.writeUpdate(m.modified as Item)))
+      if (transaction.mutations.some((m) => (m.original as Item).boards?.join() !== (m.modified as Item).boards?.join())) {
+        queryClient.invalidateQueries({ queryKey: keys.boards })
+      }
+    },
+    onDelete: async ({ transaction, collection }) => {
+      for (const m of transaction.mutations) await api(`/api/items/${m.key}`, { method: 'DELETE' })
+      collection.utils.writeDelete(transaction.mutations.map((m) => m.key as string))
+      queryClient.invalidateQueries({ queryKey: keys.boards })
+    },
+  }),
+)
+
+/** Pull the newest saves into the collection: after a save, and while some are still being tagged. */
+export const refreshRecent = async () => {
+  const page = await api<ItemsPage>('/api/items?limit=60')
+  itemsCollection.utils.writeBatch(() => page.items.forEach((i) => itemsCollection.utils.writeUpsert(i)))
 }

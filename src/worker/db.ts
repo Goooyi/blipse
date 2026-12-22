@@ -59,6 +59,19 @@ export const toItem = ({ ai_raw: _raw, ...r }: ItemRow, tags: TagRow[]): Item =>
         : null,
 })
 
+/** Board ids per item, for many items at once (chunked like tagsFor). */
+const boardsFor = async (env: Env, ids: string[]): Promise<Map<string, string[]>> => {
+  const out = new Map<string, string[]>()
+  for (let i = 0; i < ids.length; i += 90) {
+    const chunk = ids.slice(i, i + 90)
+    const { results } = await env.DB.prepare(`SELECT item_id, board_id FROM board_items WHERE item_id IN (${chunk.map(() => '?').join(',')})`)
+      .bind(...chunk)
+      .all<{ item_id: string; board_id: string }>()
+    for (const r of results) out.set(r.item_id, [...(out.get(r.item_id) ?? []), r.board_id])
+  }
+  return out
+}
+
 const tagsFor = async (env: Env, ids: string[]): Promise<TagRow[]> => {
   if (ids.length === 0) return []
   const out: TagRow[] = []
@@ -161,8 +174,13 @@ export const searchItems = async (env: Env, p: SearchParams): Promise<{ items: I
   const sql = `SELECT i.* FROM ${from} ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY ${order} LIMIT ${limit + 1} OFFSET ${offset}`
   const { results: rows } = await env.DB.prepare(sql).bind(...binds).all<ItemRow>()
   const results = rows.slice(0, limit)
-  const tags = await tagsFor(env, results.map((r) => r.id))
-  return { items: results.map((r) => toItem(r, tags)), expanded, next_offset: rows.length > limit ? offset + limit : null }
+  const ids = results.map((r) => r.id)
+  const [tags, boards] = await Promise.all([tagsFor(env, ids), boardsFor(env, ids)])
+  return {
+    items: results.map((r) => ({ ...toItem(r, tags), boards: boards.get(r.id) ?? [] })),
+    expanded,
+    next_offset: rows.length > limit ? offset + limit : null,
+  }
 }
 
 export const tagCounts = async (env: Env) => {
