@@ -1,4 +1,5 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useWindowVirtualizer } from '@tanstack/react-virtual'
 import { Badge, Banner, Button, Dialog, DialogHeader, Drawer, DrawerHeader, EmptyState, HStack, Heading, SegmentedControl, SegmentedControlItem, Spinner, Text, TextArea, TextInput, Token, VStack } from './ui'
 import { ApiError, post, uploadFile, type Board, type Item } from './api'
 import {
@@ -93,18 +94,6 @@ function Library({ onSignOut }: { onSignOut: () => void }) {
   const items = useMemo(() => list.data?.pages.flatMap((p) => p.items) ?? [], [list.data])
   const expanded = list.data?.pages[0]?.expanded ?? []
 
-  // Load the next 60 saves when the end of the grid comes into view.
-  const sentinel = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    const el = sentinel.current
-    if (!el) return
-    const io = new IntersectionObserver((e) => {
-      if (e[0]?.isIntersecting && list.hasNextPage && !list.isFetchingNextPage) list.fetchNextPage()
-    }, { rootMargin: '1200px 0px' })
-    io.observe(el)
-    return () => io.disconnect()
-  }, [list.hasNextPage, list.isFetchingNextPage, list.fetchNextPage, items.length])
-
   // Paste an image anywhere to save it.
   useEffect(() => {
     const onPaste = async (e: ClipboardEvent) => {
@@ -188,10 +177,13 @@ function Library({ onSignOut }: { onSignOut: () => void }) {
             />
           ) : (
             <>
-              <div className={`masonry ${list.isPlaceholderData ? 'stale' : ''}`}>
-                {items.map((it) => <Card key={it.id} item={it} onOpen={() => setOpen(it.id)} />)}
-              </div>
-              <div ref={sentinel} className="sentinel">{list.isFetchingNextPage && <Spinner size="sm" />}</div>
+              <Masonry
+                items={items}
+                stale={list.isPlaceholderData}
+                onOpen={setOpen}
+                onNearEnd={() => list.hasNextPage && !list.isFetchingNextPage && list.fetchNextPage()}
+              />
+              <div className="sentinel">{list.isFetchingNextPage && <Spinner size="sm" />}</div>
             </>
           )}
         </>
@@ -208,6 +200,76 @@ function Library({ onSignOut }: { onSignOut: () => void }) {
       )}
       <SaveDialog isOpen={saving} onClose={() => setSaving(false)} onSaved={() => (afterSave(), setToast('Saved. Tagging it now.'))} />
       {toast && <div className="toast"><Badge label={toast} variant="neutral" /></div>}
+    </div>
+  )
+}
+
+const GAP = 14
+const MIN_COL = 240
+const META = 2 // card border
+
+/** Card height before it is measured: the saved width and height give it exactly, so lanes don't move later. */
+const estimateHeight = (it: Item, colW: number) => {
+  const inner = colW - META
+  if (it.width && it.height) return Math.round((inner * it.height) / it.width) + META
+  if (it.media_type?.startsWith('video/')) return Math.round((inner * 9) / 16) + META
+  return Math.round((inner * 3) / 4) + META
+}
+
+function useWidth(ref: React.RefObject<HTMLElement | null>) {
+  const [w, setW] = useState(0)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    setW(el.clientWidth)
+    const ro = new ResizeObserver(([e]) => setW(Math.round(e!.contentRect.width)))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [ref])
+  return w
+}
+
+/**
+ * Pinterest-style grid with TanStack Virtual: each card goes into the shortest column, in order,
+ * so loading more only adds to the bottom. Only the cards near the screen are in the page.
+ */
+function Masonry({ items, stale, onOpen, onNearEnd }: { items: Item[]; stale: boolean; onOpen: (id: string) => void; onNearEnd: () => void }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const width = useWidth(ref)
+  const cols = Math.max(1, Math.min(6, Math.floor((width + GAP) / (MIN_COL + GAP))))
+  const colW = width ? (width - GAP * (cols - 1)) / cols : MIN_COL
+  const v = useWindowVirtualizer({
+    count: items.length,
+    estimateSize: (i) => estimateHeight(items[i]!, colW),
+    getItemKey: (i) => items[i]!.id,
+    lanes: cols,
+    gap: GAP,
+    overscan: 6,
+    scrollMargin: ref.current?.offsetTop ?? 0,
+  })
+  // Column width changed: every height changes with it.
+  useEffect(() => v.measure(), [v, colW])
+  const rows = v.getVirtualItems()
+  const last = rows[rows.length - 1]?.index ?? -1
+  useEffect(() => {
+    if (items.length && last >= items.length - 1 - cols * 4) onNearEnd()
+  }, [last, items.length, cols, onNearEnd])
+  return (
+    <div ref={ref} className={`vgrid ${stale ? 'stale' : ''}`} style={{ height: v.getTotalSize() }}>
+      {width > 0 && rows.map((r) => {
+        const it = items[r.index]!
+        return (
+          <div
+            key={r.key}
+            data-index={r.index}
+            ref={v.measureElement}
+            className="vcell"
+            style={{ width: colW, transform: `translate(${r.lane * (colW + GAP)}px, ${r.start - v.options.scrollMargin}px)` }}
+          >
+            <Card item={it} onOpen={() => onOpen(it.id)} />
+          </div>
+        )
+      })}
     </div>
   )
 }
