@@ -121,14 +121,16 @@ export type SearchParams = {
   board?: string
   limit?: number
   before?: number
+  offset?: number
 }
 
 /**
  * Keyword search: SQLite FTS5 ranked by BM25, with the feel vocabulary folded in
  * ("moody" also finds items tagged dark). No vector store.
  */
-export const searchItems = async (env: Env, p: SearchParams): Promise<{ items: Item[]; expanded: string[] }> => {
+export const searchItems = async (env: Env, p: SearchParams): Promise<{ items: Item[]; expanded: string[]; next_offset: number | null }> => {
   const limit = Math.min(Math.max(p.limit ?? 60, 1), 200)
+  const offset = Math.min(Math.max(Math.floor(p.offset ?? 0), 0), 100_000)
   const where: string[] = []
   const binds: unknown[] = []
   let from = 'items i'
@@ -156,10 +158,11 @@ export const searchItems = async (env: Env, p: SearchParams): Promise<{ items: I
   if (p.board) where.push('EXISTS (SELECT 1 FROM board_items b WHERE b.item_id = i.id AND b.board_id = ?)'), binds.push(p.board)
   if (p.before) where.push('i.created_at < ?'), binds.push(p.before)
 
-  const sql = `SELECT i.* FROM ${from} ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY ${order} LIMIT ${limit}`
-  const { results } = await env.DB.prepare(sql).bind(...binds).all<ItemRow>()
+  const sql = `SELECT i.* FROM ${from} ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY ${order} LIMIT ${limit + 1} OFFSET ${offset}`
+  const { results: rows } = await env.DB.prepare(sql).bind(...binds).all<ItemRow>()
+  const results = rows.slice(0, limit)
   const tags = await tagsFor(env, results.map((r) => r.id))
-  return { items: results.map((r) => toItem(r, tags)), expanded }
+  return { items: results.map((r) => toItem(r, tags)), expanded, next_offset: rows.length > limit ? offset + limit : null }
 }
 
 export const tagCounts = async (env: Env) => {

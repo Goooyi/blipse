@@ -3,7 +3,9 @@ import { createRoot } from 'react-dom/client'
 import { Theme } from '@astryxdesign/core/theme'
 import { neutralTheme } from '@astryxdesign/theme-neutral/built'
 import './styles.css'
+import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client'
 import { App } from './App'
+import { CACHE_BUSTER, PERSISTED, persister, queryClient } from './queries'
 
 class Boundary extends Component<{ children: ReactNode }, { error: Error | null }> {
   state = { error: null as Error | null }
@@ -25,9 +27,19 @@ class Boundary extends Component<{ children: ReactNode }, { error: Error | null 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <Boundary>
-      <Theme theme={neutralTheme}>
-        <App />
-      </Theme>
+      <PersistQueryClientProvider
+        client={queryClient}
+        persistOptions={{
+          persister,
+          maxAge: 7 * 24 * 3600_000,
+          buster: CACHE_BUSTER,
+          dehydrateOptions: { shouldDehydrateQuery: (q) => q.state.status === 'success' && PERSISTED.has(String(q.queryKey[0])) },
+        }}
+      >
+        <Theme theme={neutralTheme}>
+          <App />
+        </Theme>
+      </PersistQueryClientProvider>
     </Boundary>
   </StrictMode>,
 )

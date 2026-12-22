@@ -133,3 +133,14 @@ The first ceiling you would hit is the AI cap (by design), then KV storage after
 4. "Find similar" with embeddings in D1 (section 4).
 5. iOS share extension.
 6. Video understanding beyond the poster frame.
+
+## Web app data layer (TanStack Query)
+
+The web app reads and writes through TanStack Query (`src/web/queries.ts`):
+
+- Lists, items, boards, tags and the vocabulary are cached in memory and in localStorage (7 days, cleared on sign-out). A reload draws the last library at once and refreshes behind it.
+- Note edits, board changes, deletes, retags and curator answers change the screen first and roll back if the server refuses.
+- The library loads 60 saves at a time (`/api/items?offset=`), and the next page starts loading about a screen before you reach the end.
+- Hovering a card fetches its details, so the drawer opens complete.
+
+This is the cheap part of Linear's approach. A full sync engine (local database with live queries and a change stream) would be TanStack DB on top of these same collections, if Blipse ever needs offline editing or several devices editing at once.
