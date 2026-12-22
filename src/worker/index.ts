@@ -96,6 +96,7 @@ app.get('/api/items', async (c) => {
     board: q.board,
     limit: q.limit ? Number(q.limit) : undefined,
     before: q.before ? Number(q.before) : undefined,
+    offset: q.offset ? Number(q.offset) : undefined,
   })
   return c.json(res)
 })
@@ -180,8 +181,11 @@ app.post('/api/curator/run', async (c) => c.json(await runCurator(c.env)))
 
 app.get('/media/:id', async (c) => {
   const id = c.req.param('id')
-  const key = c.req.query('poster') ? `p/${id}` : `m/${id}`
-  const got = await mediaStore(c.env).get(key)
+  // ?thumb=1 falls back to the video poster, then the full file, so old saves still show.
+  const chain = c.req.query('thumb') ? [`t/${id}`, `p/${id}`, `m/${id}`] : c.req.query('poster') ? [`p/${id}`] : [`m/${id}`]
+  const store = mediaStore(c.env)
+  let got: Awaited<ReturnType<typeof store.get>> = null
+  for (const key of chain) if ((got = await store.get(key))) break
   if (!got) return c.text('Not found', 404)
   return new Response(got.body, {
     headers: {

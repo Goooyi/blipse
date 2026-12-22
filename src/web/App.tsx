@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '@astryxdesign/core/Button'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { TextArea } from '@astryxdesign/core/TextArea'
@@ -14,18 +14,47 @@ import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import { Banner } from '@astryxdesign/core/Banner'
-import { api, ApiError, post, uploadFile, type Board, type Item, type Suggestion, type Usage, type Vocab } from './api'
+import { ApiError, post, uploadFile, type Board, type Item } from './api'
+import {
+  afterSave,
+  clearCache,
+  keys,
+  prefetchItem,
+  queryClient,
+  useBoards,
+  useDeleteItem,
+  useItem,
+  useItems,
+  useMe,
+  useNewBoard,
+  useResolveSuggestion,
+  useRetag,
+  useRunCurator,
+  useSaveNote,
+  useSuggestions,
+  useTagCounts,
+  useToggleBoard,
+  useUsage,
+  useVocab,
+} from './queries'
 
 type View = 'library' | 'boards' | 'curator'
 
 export function App() {
-  const [authed, setAuthed] = useState<boolean | null>(null)
+  // Render-first: a cached "signed in" draws the library at once; the check runs behind it.
+  const me = useMe()
+  const [signedOut, setSignedOut] = useState(false)
   useEffect(() => {
-    api('/api/me').then(() => setAuthed(true), () => setAuthed(false))
+    const out = () => (clearCache(), setSignedOut(true))
+    window.addEventListener('blipse:signed-out', out)
+    return () => window.removeEventListener('blipse:signed-out', out)
   }, [])
-  if (authed === null) return <div className="center"><Spinner size="xl" /></div>
-  if (!authed) return <Login onDone={() => setAuthed(true)} />
-  return <Library onSignedOut={() => setAuthed(false)} />
+  const unauthorized = me.error instanceof ApiError && me.error.status === 401
+  if (signedOut || unauthorized || (me.isError && !me.data)) {
+    return <Login onDone={() => (setSignedOut(false), queryClient.setQueryData(keys.me, { ok: true }))} />
+  }
+  if (!me.data) return <div className="center"><Spinner size="xl" /></div>
+  return <Library onSignOut={async () => (await post('/api/logout', {}).catch(() => {}), clearCache(), setSignedOut(true))} />
 }
 
 function Login({ onDone }: { onDone: () => void }) {
@@ -55,65 +84,40 @@ function Login({ onDone }: { onDone: () => void }) {
   )
 }
 
-
-function Library({ onSignedOut }: { onSignedOut: () => void }) {
+function Library({ onSignOut }: { onSignOut: () => void }) {
   const [view, setView] = useState<View>('library')
   const [q, setQ] = useState('')
   const [debounced, setDebounced] = useState('')
   const [feel, setFeel] = useState<string[]>([])
   const [kind, setKind] = useState<string | null>(null)
   const [board, setBoard] = useState<Board | null>(null)
-  const [items, setItems] = useState<Item[]>([])
-  const [expanded, setExpanded] = useState<string[]>([])
-  const [loading, setLoading] = useState(true)
-  const [tagCounts, setTagCounts] = useState<{ tag: string; origin: string; n: number }[]>([])
-  const [vocab, setVocab] = useState<Vocab | null>(null)
-  const [open, setOpen] = useState<Item | null>(null)
+  const [open, setOpen] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
-  const [refresh, setRefresh] = useState(0)
 
   useEffect(() => {
-    const t = setTimeout(() => setDebounced(q), 220)
+    const t = setTimeout(() => setDebounced(q.trim()), 200)
     return () => clearTimeout(t)
   }, [q])
 
-  useEffect(() => {
-    api<Vocab>('/api/vocab').then(setVocab).catch(() => {})
-  }, [])
+  const vocab = useVocab().data
+  const tagCounts = useTagCounts().data ?? []
+  const filters = useMemo(() => ({ q: debounced, feel, kind, board: board?.id ?? null }), [debounced, feel, kind, board])
+  const list = useItems(filters)
+  const items = useMemo(() => list.data?.pages.flatMap((p) => p.items) ?? [], [list.data])
+  const expanded = list.data?.pages[0]?.expanded ?? []
 
-  const load = useCallback(async () => {
-    const p = new URLSearchParams()
-    if (debounced) p.set('q', debounced)
-    feel.forEach((f) => p.append('tag', f))
-    if (kind) p.set('kind', kind)
-    if (board) p.set('board', board.id)
-    p.set('limit', '120')
-    try {
-      const r = await api<{ items: Item[]; expanded: string[] }>(`/api/items?${p}`)
-      setItems(r.items)
-      setExpanded(r.expanded)
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 401) onSignedOut()
-    } finally {
-      setLoading(false)
-    }
-  }, [debounced, feel, kind, board, onSignedOut])
-
+  // Load the next 60 saves when the end of the grid comes into view.
+  const sentinel = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    load()
-  }, [load, refresh])
-
-  useEffect(() => {
-    api<{ tags: { tag: string; origin: string; n: number }[] }>('/api/tags').then((r) => setTagCounts(r.tags)).catch(() => {})
-  }, [refresh])
-
-  // Keep polling while anything is still being tagged.
-  useEffect(() => {
-    if (!items.some((i) => i.ai_status === 'pending')) return
-    const t = setTimeout(() => setRefresh((n) => n + 1), 3000)
-    return () => clearTimeout(t)
-  }, [items])
+    const el = sentinel.current
+    if (!el) return
+    const io = new IntersectionObserver((e) => {
+      if (e[0]?.isIntersecting && list.hasNextPage && !list.isFetchingNextPage) list.fetchNextPage()
+    }, { rootMargin: '1200px 0px' })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [list.hasNextPage, list.isFetchingNextPage, list.fetchNextPage, items.length])
 
   // Paste an image anywhere to save it.
   useEffect(() => {
@@ -126,7 +130,7 @@ function Library({ onSignedOut }: { onSignedOut: () => void }) {
       try {
         await uploadFile(file, { source: 'upload' })
         setToast('Saved. Tagging it now.')
-        setRefresh((n) => n + 1)
+        afterSave()
       } catch (err) {
         setToast(err instanceof Error ? err.message : String(err))
       }
@@ -148,6 +152,7 @@ function Library({ onSignedOut }: { onSignedOut: () => void }) {
   }, [tagCounts, vocab])
 
   const toggleFeel = (t: string) => setFeel((f) => (f.includes(t) ? f.filter((x) => x !== t) : [...f, t]))
+  const filtered = !!(debounced || feel.length || kind || board)
 
   return (
     <div className="shell">
@@ -164,15 +169,13 @@ function Library({ onSignedOut }: { onSignedOut: () => void }) {
           )}
         </div>
         <Button label="Save" variant="primary" onClick={() => setSaving(true)} />
-        <Button label="Sign out" variant="ghost" size="sm" onClick={async () => (await post('/api/logout', {}), onSignedOut())} />
+        <Button label="Sign out" variant="ghost" size="sm" onClick={onSignOut} />
       </div>
 
       {view === 'library' && (
         <>
           <div className="chips">
-            {board && (
-              <button className="chip on" onClick={() => setBoard(null)}>Board: {board.name} ✕</button>
-            )}
+            {board && <button className="chip on" onClick={() => setBoard(null)}>Board: {board.name} ✕</button>}
             {vocab && Object.keys(vocab.kinds).map((k) => (
               <button key={k} className={`chip ${kind === k ? 'on' : ''}`} onClick={() => setKind(kind === k ? null : k)} title={vocab.kinds[k]}>{k}</button>
             ))}
@@ -187,33 +190,37 @@ function Library({ onSignedOut }: { onSignedOut: () => void }) {
           {debounced && expanded.length > 0 && (
             <Text type="supporting" as="p" style={{ marginBottom: 10 }}>Also matching feel: {expanded.join(', ')}</Text>
           )}
-          {loading ? (
+          {list.isPending ? (
             <div className="center"><Spinner size="lg" /></div>
+          ) : list.isError && !items.length ? (
+            <Banner status="error" title="Couldn't load your library" description={list.error.message} collapsible={false} />
           ) : items.length === 0 ? (
             <EmptyState
-              title={debounced || feel.length || kind || board ? 'Nothing matches yet' : 'Your library is empty'}
-              description={debounced || feel.length || kind || board ? 'Try fewer filters, or another word for the feel.' : 'Save an image or video: drop a file, paste one anywhere on this page, give a link, or use the browser extension.'}
+              title={filtered ? 'Nothing matches yet' : 'Your library is empty'}
+              description={filtered ? 'Try fewer filters, or another word for the feel.' : 'Save an image or video: drop a file, paste one anywhere on this page, give a link, or use the browser extension.'}
               actions={<Button label="Save something" variant="primary" onClick={() => setSaving(true)} />}
             />
           ) : (
-            <div className="masonry">
-              {items.map((it) => <Card key={it.id} item={it} onOpen={() => setOpen(it)} />)}
-            </div>
+            <>
+              <div className={`masonry ${list.isPlaceholderData ? 'stale' : ''}`}>
+                {items.map((it) => <Card key={it.id} item={it} onOpen={() => setOpen(it.id)} />)}
+              </div>
+              <div ref={sentinel} className="sentinel">{list.isFetchingNextPage && <Spinner size="sm" />}</div>
+            </>
           )}
         </>
       )}
       {view === 'boards' && <Boards onPick={(b) => (setBoard(b), setView('library'))} />}
-      {view === 'curator' && <Curator onChanged={() => setRefresh((n) => n + 1)} />}
+      {view === 'curator' && <Curator />}
 
       {open && (
         <Detail
-          id={open.id}
+          id={open}
           onClose={() => setOpen(null)}
-          onChanged={() => setRefresh((n) => n + 1)}
           onSearch={(t) => (setOpen(null), setFeel([t]), setQ(''), setView('library'))}
         />
       )}
-      <SaveDialog isOpen={saving} onClose={() => setSaving(false)} onSaved={() => (setRefresh((n) => n + 1), setToast('Saved. Tagging it now.'))} />
+      <SaveDialog isOpen={saving} onClose={() => setSaving(false)} onSaved={() => (afterSave(), setToast('Saved. Tagging it now.'))} />
       {toast && <div className="toast"><Badge label={toast} variant="neutral" /></div>}
     </div>
   )
@@ -224,13 +231,20 @@ function Card({ item, onOpen }: { item: Item; onOpen: () => void }) {
   const isVideo = item.media_type?.startsWith('video/')
   const ratio = item.width && item.height ? `${item.width} / ${item.height}` : undefined
   return (
-    <div className="card" tabIndex={0} role="button" aria-label={item.title ?? item.description ?? 'Saved item'} onClick={onOpen} onKeyDown={(e) => e.key === 'Enter' && onOpen()}>
-      {item.media_url ? (
-        isVideo ? (
-          item.poster_url ? <img src={item.poster_url} alt="" loading="lazy" style={{ aspectRatio: ratio }} /> : <video src={item.media_url} muted playsInline preload="metadata" />
-        ) : (
-          <img src={item.media_url} alt={item.description ?? ''} loading="lazy" style={{ aspectRatio: ratio }} />
-        )
+    <div
+      className="card"
+      tabIndex={0}
+      role="button"
+      aria-label={item.title ?? item.description ?? 'Saved item'}
+      onClick={onOpen}
+      onPointerEnter={() => prefetchItem(item.id)}
+      onFocus={() => prefetchItem(item.id)}
+      onKeyDown={(e) => e.key === 'Enter' && onOpen()}
+    >
+      {item.thumb_url ? (
+        <img src={item.thumb_url} alt={item.description ?? ''} loading="lazy" decoding="async" style={{ aspectRatio: ratio }} />
+      ) : isVideo && item.media_url ? (
+        <video src={item.media_url} muted playsInline preload="metadata" />
       ) : (
         <div className="noimg">{item.title ?? item.page_url}</div>
       )}
@@ -244,42 +258,22 @@ function Card({ item, onOpen }: { item: Item; onOpen: () => void }) {
   )
 }
 
-function Detail({ id, onClose, onChanged, onSearch }: { id: string; onClose: () => void; onChanged: () => void; onSearch: (tag: string) => void }) {
-  const [item, setItem] = useState<Item | null>(null)
-  const [note, setNote] = useState('')
-  const [busy, setBusy] = useState('')
-  const [boards, setBoards] = useState<Board[]>([])
-  const [newBoard, setNewBoard] = useState('')
-
-  const load = useCallback(async () => {
-    const r = await api<{ item: Item }>(`/api/items/${id}`)
-    setItem(r.item)
-    setNote(r.item.note ?? '')
-  }, [id])
-  useEffect(() => {
-    load()
-    api<{ boards: Board[] }>('/api/boards').then((r) => setBoards(r.boards)).catch(() => {})
-  }, [load])
-  useEffect(() => {
-    if (item?.ai_status !== 'pending') return
-    const t = setTimeout(load, 2500)
-    return () => clearTimeout(t)
-  }, [item, load])
-
-  const act = async (label: string, fn: () => Promise<unknown>) => {
-    setBusy(label)
-    try {
-      await fn()
-      await load()
-      onChanged()
-    } finally {
-      setBusy('')
-    }
-  }
+function Detail({ id, onClose, onSearch }: { id: string; onClose: () => void; onSearch: (tag: string) => void }) {
+  const { data: item } = useItem(id)
+  const boards = useBoards().data ?? []
+  const saveNote = useSaveNote(id)
+  const toggleBoard = useToggleBoard(id)
+  const newBoard = useNewBoard(id)
+  const del = useDeleteItem()
+  const retag = useRetag(id)
+  const [note, setNote] = useState<string | null>(null)
+  const [boardName, setBoardName] = useState('')
+  const shownNote = note ?? item?.note ?? ''
 
   const feel = item?.tags.filter((t) => t.origin === 'feel') ?? []
   const free = item?.tags.filter((t) => t.origin !== 'feel') ?? []
   const extracted = Object.entries(item?.extracted ?? {})
+  const failed = saveNote.error ?? toggleBoard.error ?? newBoard.error ?? del.error ?? retag.error
 
   return (
     <Drawer isOpen onOpenChange={(o) => !o && onClose()} label="Saved item" width={520}>
@@ -291,8 +285,12 @@ function Detail({ id, onClose, onChanged, onSearch }: { id: string; onClose: () 
           {item.media_url && (item.media_type?.startsWith('video/') ? (
             <video className="detail-media" src={item.media_url} poster={item.poster_url ?? undefined} controls playsInline />
           ) : (
-            <a href={item.media_url} target="_blank" rel="noreferrer"><img className="detail-media" src={item.media_url} alt={item.description ?? ''} /></a>
+            <a href={item.media_url} target="_blank" rel="noreferrer">
+              {/* The grid thumbnail is already in the browser cache: show it at once, then the full image over it. */}
+              <img className="detail-media" src={item.media_url} alt={item.description ?? ''} style={item.thumb_url ? { backgroundImage: `url(${item.thumb_url})`, backgroundSize: 'cover' } : undefined} />
+            </a>
           ))}
+          {failed && <Banner status="error" title="That change didn't save" description={failed.message} collapsible={false} />}
           {item.ai_status === 'pending' ? (
             <HStack gap={2}><Spinner size="sm" /><Text type="supporting">Clef, Clairic and Gemma are looking at it…</Text></HStack>
           ) : item.ai_error ? (
@@ -333,27 +331,29 @@ function Detail({ id, onClose, onChanged, onSearch }: { id: string; onClose: () 
           {item.page_url && (
             <Text type="supporting"><a href={item.page_url} target="_blank" rel="noreferrer">Open where it was saved from ↗</a></Text>
           )}
-          <TextArea label="Your note" value={note} onChange={setNote} />
-          {note !== (item.note ?? '') && <Button label="Save note" size="sm" onClick={() => act('note', () => api(`/api/items/${id}`, { method: 'PATCH', body: JSON.stringify({ note }) }))} />}
+          <TextArea label="Your note" value={shownNote} onChange={setNote} />
+          {note !== null && note !== (item.note ?? '') && (
+            <Button label="Save note" size="sm" onClick={() => (saveNote.mutate(note), setNote(null))} />
+          )}
           <VStack gap={1.5}>
             <Text type="label">Boards</Text>
             <div className="tokens">
               {boards.map((b) => {
-                const inIt = item.boards?.includes(b.id)
+                const inIt = !!item.boards?.includes(b.id)
                 return (
-                  <button key={b.id} className={`chip ${inIt ? 'on' : ''}`} onClick={() => act('board', () => inIt ? api(`/api/boards/${b.id}/items/${id}`, { method: 'DELETE' }) : post(`/api/boards/${b.id}/items`, { item_ids: [id] }))}>
+                  <button key={b.id} className={`chip ${inIt ? 'on' : ''}`} onClick={() => toggleBoard.mutate({ board: b.id, add: !inIt })}>
                     {b.name}
                   </button>
                 )
               })}
             </div>
-            <form onSubmit={(e) => (e.preventDefault(), newBoard.trim() && act('newboard', async () => { await post('/api/boards', { name: newBoard.trim(), item_ids: [id] }); setNewBoard(''); const r = await api<{ boards: Board[] }>('/api/boards'); setBoards(r.boards) }))}>
-              <TextInput label="New board" isLabelHidden placeholder="New board with this save…" value={newBoard} onChange={setNewBoard} size="sm" />
+            <form onSubmit={(e) => (e.preventDefault(), boardName.trim() && (newBoard.mutate(boardName.trim()), setBoardName('')))}>
+              <TextInput label="New board" isLabelHidden placeholder="New board with this save…" value={boardName} onChange={setBoardName} size="sm" />
             </form>
           </VStack>
           <HStack gap={2}>
-            <Button label={busy === 'retag' ? 'Tagging…' : 'Tag again'} size="sm" onClick={() => act('retag', () => post(`/api/items/${id}/retag`, {}))} />
-            <Button label="Delete" size="sm" variant="destructive" onClick={() => confirm('Delete this save?') && act('delete', async () => { await api(`/api/items/${id}`, { method: 'DELETE' }); onClose() })} />
+            <Button label={item.ai_status === 'pending' ? 'Tagging…' : 'Tag again'} size="sm" onClick={() => retag.mutate()} />
+            <Button label="Delete" size="sm" variant="destructive" onClick={() => confirm('Delete this save?') && (del.mutate(id), onClose())} />
           </HStack>
         </VStack>
       )}
@@ -431,17 +431,14 @@ function SaveDialog({ isOpen, onClose, onSaved }: { isOpen: boolean; onClose: ()
 }
 
 function Boards({ onPick }: { onPick: (b: Board) => void }) {
-  const [boards, setBoards] = useState<Board[] | null>(null)
-  useEffect(() => {
-    api<{ boards: Board[] }>('/api/boards').then((r) => setBoards(r.boards))
-  }, [])
+  const { data: boards } = useBoards()
   if (!boards) return <div className="center"><Spinner /></div>
   if (!boards.length) return <EmptyState title="No boards yet" description="Open a save and add it to a new board, or accept a board the curator suggests." />
   return (
     <div className="boards">
       {boards.map((b) => (
         <button key={b.id} className="board" onClick={() => onPick(b)}>
-          <div className="cover" style={{ backgroundImage: b.cover_id ? `url(/media/${b.cover_id})` : undefined }} />
+          <div className="cover" style={{ backgroundImage: b.cover_id ? `url(/media/${b.cover_id}?thumb=1)` : undefined }} />
           <div className="body">
             <Text type="label">{b.name}</Text>
             <div className="muted">{b.count} saves{b.origin !== 'user' ? ` · made by ${b.origin}` : ''}</div>
@@ -452,23 +449,11 @@ function Boards({ onPick }: { onPick: (b: Board) => void }) {
   )
 }
 
-function Curator({ onChanged }: { onChanged: () => void }) {
-  const [list, setList] = useState<Suggestion[] | null>(null)
-  const [usage, setUsage] = useState<Usage | null>(null)
-  const [busy, setBusy] = useState(false)
-  const load = useCallback(async () => {
-    const [s, u] = await Promise.all([api<{ suggestions: Suggestion[] }>('/api/suggestions'), api<Usage>('/api/usage')])
-    setList(s.suggestions)
-    setUsage(u)
-  }, [])
-  useEffect(() => {
-    load()
-  }, [load])
-  const resolve = async (id: string, accept: boolean) => {
-    await post(`/api/suggestions/${id}`, { accept })
-    await load()
-    onChanged()
-  }
+function Curator() {
+  const { data: list } = useSuggestions()
+  const { data: usage } = useUsage()
+  const run = useRunCurator()
+  const resolve = useResolveSuggestion()
   return (
     <VStack gap={5}>
       {usage && (
@@ -482,9 +467,10 @@ function Curator({ onChanged }: { onChanged: () => void }) {
       )}
       <HStack gap={3}>
         <Heading level={3}>Suggestions</Heading>
-        <Button label={busy ? 'Looking…' : 'Look for themes now'} size="sm" onClick={async () => { setBusy(true); try { await post('/api/curator/run', {}); await load() } finally { setBusy(false) } }} />
+        <Button label={run.isPending ? 'Looking…' : 'Look for themes now'} size="sm" onClick={() => run.mutate()} />
       </HStack>
       <Text type="supporting">The curator runs every 6 hours. It spots tags that keep appearing together and suggests a board, and it suggests merging duplicate tags. Each suggestion is also an MCP event your agents can poll.</Text>
+      {resolve.error && <Banner status="error" title="That suggestion didn't save" description={resolve.error.message} collapsible={false} />}
       {!list ? <Spinner /> : list.length === 0 ? <EmptyState title="Nothing to suggest yet" description="Themes appear once a few saves share the same feel." isCompact /> : (
         <VStack gap={3}>
           {list.map((s) => (
@@ -495,11 +481,11 @@ function Curator({ onChanged }: { onChanged: () => void }) {
                 {s.payload.description && <div className="muted">{s.payload.description}</div>}
               </div>
               {Array.isArray(s.payload.item_ids) && (
-                <div className="thumbs">{(s.payload.item_ids as string[]).slice(0, 5).map((iid) => <img key={iid} src={`/media/${iid}`} alt="" />)}</div>
+                <div className="thumbs">{(s.payload.item_ids as string[]).slice(0, 5).map((iid) => <img key={iid} src={`/media/${iid}?thumb=1`} alt="" />)}</div>
               )}
               <HStack gap={2}>
-                <Button label="Accept" size="sm" variant="primary" onClick={() => resolve(s.id, true)} />
-                <Button label="Dismiss" size="sm" variant="ghost" onClick={() => resolve(s.id, false)} />
+                <Button label="Accept" size="sm" variant="primary" onClick={() => resolve.mutate({ id: s.id, accept: true })} />
+                <Button label="Dismiss" size="sm" variant="ghost" onClick={() => resolve.mutate({ id: s.id, accept: false })} />
               </HStack>
             </div>
           ))}

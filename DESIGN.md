@@ -30,7 +30,7 @@ X, Instagram and TikTok block servers (Firecrawl refuses them too), so Blipse ne
 - **Web app**: drop a file, paste an image anywhere on the page (⌘V), or give a link. For an ordinary link the Worker fetches it: a direct image, or a page's `og:image` read with `HTMLRewriter`.
 - **Later: iOS share extension** posting to the same `POST /api/items`. Not built.
 
-Images are downscaled in the client before upload. That keeps storage small and keeps every image under the 4 MB limit of the vision models.
+Images are downscaled in the client before upload (≤2048 px). That keeps storage small and keeps every image under the 4 MB limit of the vision models. The client also makes a ~480 px WebP thumbnail (usually 15–40 KB) that the grid shows, so scrolling loads a fraction of the bytes; the full image loads only in the detail view. Saves made from a link on the server have no thumbnail yet and fall back to the full image.
 
 ## 2. Storage
 
@@ -107,7 +107,7 @@ Limits are Cloudflare's Workers Free plan as documented on 2026-12-21. On the fr
 | --- | --- | --- | --- |
 | Worker requests | 100,000/day | ~5 (upload, a few status polls) + 1 per image view not in browser cache | ~10,000+ |
 | Worker CPU | 10 ms per invocation | measured ~20 ms per tagged save (the cron run that tagged 3 saves used 61 ms); Cloudflare let it finish | see the note below |
-| KV writes | 1,000/day | 1 (2 for a video with poster) | ~1,000 |
+| KV writes | 1,000/day | 2: image + thumbnail (3 for a video with poster) | ~500 |
 | KV reads | 100,000/day | 1 per image view not cached (images are served `immutable` for a year) | n/a |
 | KV storage | 1 GB | ~0.2–0.6 MB per downscaled image | ~2,000–4,000 images in total |
 | D1 rows written | 100,000/day | ~20 (item, FTS, tags, events, usage) | ~5,000 |
@@ -133,3 +133,14 @@ The first ceiling you would hit is the AI cap (by design), then KV storage after
 4. "Find similar" with embeddings in D1 (section 4).
 5. iOS share extension.
 6. Video understanding beyond the poster frame.
+
+## Web app data layer (TanStack Query)
+
+The web app reads and writes through TanStack Query (`src/web/queries.ts`):
+
+- Lists, items, boards, tags and the vocabulary are cached in memory and in localStorage (7 days, cleared on sign-out). A reload draws the last library at once and refreshes behind it.
+- Note edits, board changes, deletes, retags and curator answers change the screen first and roll back if the server refuses.
+- The library loads 60 saves at a time (`/api/items?offset=`), and the next page starts loading about a screen before you reach the end.
+- Hovering a card fetches its details, so the drawer opens complete.
+
+This is the cheap part of Linear's approach. A full sync engine (local database with live queries and a change stream) would be TanStack DB on top of these same collections, if Blipse ever needs offline editing or several devices editing at once.
