@@ -1,26 +1,23 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useWindowVirtualizer } from '@tanstack/react-virtual'
+import { eq, useLiveQuery } from '@tanstack/react-db'
 import { Badge, Banner, Button, Dialog, DialogHeader, Drawer, DrawerHeader, EmptyState, HStack, Heading, SegmentedControl, SegmentedControlItem, Spinner, Text, TextArea, TextInput, Token, VStack } from './ui'
 import { ApiError, post, uploadFile, type Board, type Item } from './api'
 import {
   afterSave,
   clearCache,
+  itemsCollection,
   keys,
-  prefetchItem,
   queryClient,
+  refreshRecent,
   useBoards,
-  useDeleteItem,
   useItem,
   useItems,
   useMe,
   useNewBoard,
   useResolveSuggestion,
-  useRetag,
   useRunCurator,
-  useSaveNote,
   useSuggestions,
-  useTagCounts,
-  useToggleBoard,
   useUsage,
   useVocab,
 } from './queries'
@@ -41,7 +38,7 @@ export function App() {
     return <Login onDone={() => (setSignedOut(false), queryClient.setQueryData(keys.me, { ok: true }))} />
   }
   if (!me.data) return <div className="center"><Spinner size="xl" /></div>
-  return <Library onSignOut={async () => (await post('/api/logout', {}).catch(() => {}), clearCache(), setSignedOut(true))} />
+  return <Library onSignOut={async () => (await post('/api/logout', {}).catch(() => {}), clearCache(), location.reload())} />
 }
 
 function Login({ onDone }: { onDone: () => void }) {
@@ -88,11 +85,54 @@ function Library({ onSignOut }: { onSignOut: () => void }) {
   }, [q])
 
   const vocab = useVocab().data
-  const tagCounts = useTagCounts().data ?? []
-  const filters = useMemo(() => ({ q: debounced, feel, kind, board: board?.id ?? null }), [debounced, feel, kind, board])
-  const list = useItems(filters)
-  const items = useMemo(() => list.data?.pages.flatMap((p) => p.items) ?? [], [list.data])
-  const expanded = list.data?.pages[0]?.expanded ?? []
+  const boardId = board?.id ?? null
+
+  // The whole library, live from the local collection: newest first.
+  const library = useLiveQuery({
+    query: (q) => q.from({ i: itemsCollection }).orderBy(({ i }) => i.created_at, 'desc'),
+  })
+  const all = useMemo(() => (library.data ?? []) as Item[], [library.data])
+  const byId = useMemo(() => new Map(all.map((i) => [i.id, i])), [all])
+
+  // Filters without a text search run locally, with no request at all.
+  const filtered = useLiveQuery({
+    queryKey: ['library-view', kind, boardId, feel.join(',')],
+    query: (q) => {
+      let b = q.from({ i: itemsCollection })
+      if (kind) b = b.where(({ i }) => eq(i.kind, kind))
+      if (boardId || feel.length)
+        b = b.fn.where(({ i }) => (!boardId || !!i.boards?.includes(boardId)) && feel.every((f) => i.tags.some((t) => t.tag === f)))
+      return b.orderBy(({ i }) => i.created_at, 'desc')
+    },
+  })
+
+  // Text search runs on the server (FTS5 + BM25); results show their local, up-to-date copy.
+  const filters = useMemo(() => ({ q: debounced, feel, kind, board: boardId }), [debounced, feel, kind, boardId])
+  const search = useItems(filters, !!debounced)
+  const searching = !!debounced
+  const items = useMemo(() => {
+    if (!searching) return (filtered.data ?? []) as Item[]
+    const found = search.data?.pages.flatMap((p) => p.items) ?? []
+    return found.flatMap((r) => (byId.has(r.id) ? [byId.get(r.id)!] : library.isReady ? [] : [r]))
+  }, [searching, filtered.data, search.data, byId, library.isReady])
+  const expanded = search.data?.pages[0]?.expanded ?? []
+  const loading = searching ? search.isPending : library.isLoading
+  const loadError = searching ? search.error : library.isLoadingError ? new Error("Couldn't load your library") : null
+
+  // Saves still being tagged: pull the newest ones every 4 s until their tags arrive.
+  const pending = all.some((i) => i.ai_status === 'pending')
+  useEffect(() => {
+    if (!pending) return
+    const t = setInterval(() => refreshRecent().catch(() => {}), 4000)
+    return () => clearInterval(t)
+  }, [pending])
+
+  // Feel counts straight from the local library.
+  const tagCounts = useMemo(() => {
+    const n = new Map<string, number>()
+    for (const it of all) for (const t of it.tags) if (t.origin === 'feel') n.set(t.tag, (n.get(t.tag) ?? 0) + 1)
+    return [...n].map(([tag, c]) => ({ tag, origin: 'feel', n: c }))
+  }, [all])
 
   // Paste an image anywhere to save it.
   useEffect(() => {
@@ -127,7 +167,7 @@ function Library({ onSignOut }: { onSignOut: () => void }) {
   }, [tagCounts, vocab])
 
   const toggleFeel = (t: string) => setFeel((f) => (f.includes(t) ? f.filter((x) => x !== t) : [...f, t]))
-  const filtered = !!(debounced || feel.length || kind || board)
+  const narrowed = !!(debounced || feel.length || kind || board)
 
   return (
     <div className="shell">
@@ -165,25 +205,25 @@ function Library({ onSignOut }: { onSignOut: () => void }) {
           {debounced && expanded.length > 0 && (
             <Text type="supporting" as="p" style={{ marginBottom: 10 }}>Also matching feel: {expanded.join(', ')}</Text>
           )}
-          {list.isPending ? (
+          {loading && !items.length ? (
             <div className="center"><Spinner size="lg" /></div>
-          ) : list.isError && !items.length ? (
-            <Banner status="error" title="Couldn't load your library" description={list.error.message} collapsible={false} />
+          ) : loadError && !items.length ? (
+            <Banner status="error" title="Couldn't load your library" description={loadError.message} collapsible={false} />
           ) : items.length === 0 ? (
             <EmptyState
-              title={filtered ? 'Nothing matches yet' : 'Your library is empty'}
-              description={filtered ? 'Try fewer filters, or another word for the feel.' : 'Save an image or video: drop a file, paste one anywhere on this page, give a link, or use the browser extension.'}
+              title={narrowed ? 'Nothing matches yet' : 'Your library is empty'}
+              description={narrowed ? 'Try fewer filters, or another word for the feel.' : 'Save an image or video: drop a file, paste one anywhere on this page, give a link, or use the browser extension.'}
               actions={<Button label="Save something" variant="primary" onClick={() => setSaving(true)} />}
             />
           ) : (
             <>
               <Masonry
                 items={items}
-                stale={list.isPlaceholderData}
+                stale={searching && search.isPlaceholderData}
                 onOpen={setOpen}
-                onNearEnd={() => list.hasNextPage && !list.isFetchingNextPage && list.fetchNextPage()}
+                onNearEnd={() => searching && search.hasNextPage && !search.isFetchingNextPage && search.fetchNextPage()}
               />
-              <div className="sentinel">{list.isFetchingNextPage && <Spinner size="sm" />}</div>
+              <div className="sentinel">{searching && search.isFetchingNextPage && <Spinner size="sm" />}</div>
             </>
           )}
         </>
@@ -285,8 +325,6 @@ function Card({ item, onOpen }: { item: Item; onOpen: () => void }) {
       role="button"
       aria-label={item.title ?? item.description ?? 'Saved item'}
       onClick={onOpen}
-      onPointerEnter={() => prefetchItem(item.id)}
-      onFocus={() => prefetchItem(item.id)}
       onKeyDown={(e) => e.key === 'Enter' && onOpen()}
     >
       {item.thumb_url ? (
@@ -307,21 +345,35 @@ function Card({ item, onOpen }: { item: Item; onOpen: () => void }) {
 }
 
 function Detail({ id, onClose, onSearch }: { id: string; onClose: () => void; onSearch: (tag: string) => void }) {
-  const { data: item } = useItem(id)
+  // The local copy (instant, and it shows edits at once); the server copy only if it isn't local yet.
+  const local = useLiveQuery({ query: (q) => q.from({ i: itemsCollection }).where(({ i }) => eq(i.id, id)).findOne() })
+  const remote = useItem(id, !local.data)
+  const item = ((local.data as Item | undefined) ?? remote.data) as Item | undefined
+  const inLibrary = !!local.data
   const boards = useBoards().data ?? []
-  const saveNote = useSaveNote(id)
-  const toggleBoard = useToggleBoard(id)
   const newBoard = useNewBoard(id)
-  const del = useDeleteItem()
-  const retag = useRetag(id)
+  const [failed, setFailed] = useState<Error | null>(null)
   const [note, setNote] = useState<string | null>(null)
   const [boardName, setBoardName] = useState('')
   const shownNote = note ?? item?.note ?? ''
 
+  /** Apply an edit locally at once; TanStack DB sends it and undoes it if the server says no. */
+  const edit = (fn: (d: Item) => void) => {
+    setFailed(null)
+    if (!inLibrary) return setFailed(new Error('This save is still loading. Try again in a moment.'))
+    const tx = itemsCollection.update(id, fn)
+    tx.when('settled').catch((e: unknown) => setFailed(e instanceof Error ? e : new Error(String(e))))
+  }
+  const remove = () => {
+    if (!inLibrary) return
+    const tx = itemsCollection.delete(id)
+    onClose()
+    tx.when('settled').catch(() => alert("That delete didn't go through, so the save is back."))
+  }
+
   const feel = item?.tags.filter((t) => t.origin === 'feel') ?? []
   const free = item?.tags.filter((t) => t.origin !== 'feel') ?? []
   const extracted = Object.entries(item?.extracted ?? {})
-  const failed = saveNote.error ?? toggleBoard.error ?? newBoard.error ?? del.error ?? retag.error
 
   return (
     <Drawer isOpen onOpenChange={(o) => !o && onClose()} label="Saved item" width={520}>
@@ -338,7 +390,7 @@ function Detail({ id, onClose, onSearch }: { id: string; onClose: () => void; on
               <img className="detail-media" src={item.media_url} alt={item.description ?? ''} style={item.thumb_url ? { backgroundImage: `url(${item.thumb_url})`, backgroundSize: 'cover' } : undefined} />
             </a>
           ))}
-          {failed && <Banner status="error" title="That change didn't save" description={failed.message} collapsible={false} />}
+          {(failed ?? newBoard.error) && <Banner status="error" title="That change didn't save" description={(failed ?? newBoard.error)!.message} collapsible={false} />}
           {item.ai_status === 'pending' ? (
             <HStack gap={2}><Spinner size="sm" /><Text type="supporting">Clef, Clairic and Gemma are looking at it…</Text></HStack>
           ) : item.ai_error ? (
@@ -381,7 +433,7 @@ function Detail({ id, onClose, onSearch }: { id: string; onClose: () => void; on
           )}
           <TextArea label="Your note" value={shownNote} onChange={setNote} />
           {note !== null && note !== (item.note ?? '') && (
-            <Button label="Save note" size="sm" onClick={() => (saveNote.mutate(note), setNote(null))} />
+            <Button label="Save note" size="sm" onClick={() => (edit((d) => { d.note = note }), setNote(null))} />
           )}
           <VStack gap={1.5}>
             <Text type="label">Boards</Text>
@@ -389,7 +441,7 @@ function Detail({ id, onClose, onSearch }: { id: string; onClose: () => void; on
               {boards.map((b) => {
                 const inIt = !!item.boards?.includes(b.id)
                 return (
-                  <button key={b.id} className={`chip ${inIt ? 'on' : ''}`} onClick={() => toggleBoard.mutate({ board: b.id, add: !inIt })}>
+                  <button key={b.id} className={`chip ${inIt ? 'on' : ''}`} onClick={() => edit((d) => { d.boards = inIt ? (d.boards ?? []).filter((x) => x !== b.id) : [...(d.boards ?? []), b.id] })}>
                     {b.name}
                   </button>
                 )
@@ -400,8 +452,8 @@ function Detail({ id, onClose, onSearch }: { id: string; onClose: () => void; on
             </form>
           </VStack>
           <HStack gap={2}>
-            <Button label={item.ai_status === 'pending' ? 'Tagging…' : 'Tag again'} size="sm" onClick={() => retag.mutate()} />
-            <Button label="Delete" size="sm" variant="destructive" onClick={() => confirm('Delete this save?') && (del.mutate(id), onClose())} />
+            <Button label={item.ai_status === 'pending' ? 'Tagging…' : 'Tag again'} size="sm" onClick={() => edit((d) => { d.ai_status = 'pending'; d.ai_error = null })} />
+            <Button label="Delete" size="sm" variant="destructive" onClick={() => confirm('Delete this save?') && remove()} />
           </HStack>
         </VStack>
       )}
