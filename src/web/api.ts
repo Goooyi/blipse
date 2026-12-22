@@ -21,6 +21,7 @@ export type Item = {
   tags: Tag[]
   media_url: string | null
   poster_url: string | null
+  thumb_url: string | null
   boards?: string[]
 }
 export type Board = { id: string; name: string; description: string | null; origin: string; count: number; cover_id: string | null }
@@ -62,6 +63,23 @@ export const prepareImage = async (file: File, maxSide = 2048, maxBytes = 1.5 * 
   return { file: new File([blob], file.name.replace(/\.\w+$/, '') + '.webp', { type: 'image/webp' }), width: w, height: h }
 }
 
+/** A small WebP for the grid: about 480 px wide, usually 15-40 KB. */
+export const makeThumb = async (blob: Blob, width = 480): Promise<File | null> => {
+  try {
+    const bmp = await createImageBitmap(blob)
+    const scale = Math.min(1, width / bmp.width)
+    const w = Math.max(1, Math.round(bmp.width * scale))
+    const h = Math.max(1, Math.round(bmp.height * scale))
+    const canvas = new OffscreenCanvas(w, h)
+    canvas.getContext('2d')!.drawImage(bmp, 0, 0, w, h)
+    bmp.close()
+    const out = await canvas.convertToBlob({ type: 'image/webp', quality: 0.8 })
+    return new File([out], 'thumb.webp', { type: 'image/webp' })
+  } catch {
+    return null // e.g. SVG or a format the browser can't decode: the grid falls back to the full image
+  }
+}
+
 /** For videos: grab a frame as the poster the AI looks at. */
 export const videoPoster = (file: File): Promise<File | null> =>
   new Promise((resolve) => {
@@ -89,10 +107,18 @@ export const uploadFile = async (raw: File, fields: Record<string, string>) => {
   if (raw.type.startsWith('video/')) {
     fd.set('file', raw)
     const poster = await videoPoster(raw)
-    if (poster) fd.set('poster', poster)
+    if (poster) {
+      fd.set('poster', poster)
+      const thumb = await makeThumb(poster)
+      if (thumb) fd.set('thumb', thumb)
+    }
   } else {
     const { file, width, height } = await prepareImage(raw)
     fd.set('file', file)
+    if (raw.type !== 'image/gif') {
+      const thumb = await makeThumb(file)
+      if (thumb) fd.set('thumb', thumb)
+    }
     if (width) fd.set('width', String(width))
     if (height) fd.set('height', String(height))
   }

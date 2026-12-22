@@ -30,7 +30,7 @@ X, Instagram and TikTok block servers (Firecrawl refuses them too), so Blipse ne
 - **Web app**: drop a file, paste an image anywhere on the page (⌘V), or give a link. For an ordinary link the Worker fetches it: a direct image, or a page's `og:image` read with `HTMLRewriter`.
 - **Later: iOS share extension** posting to the same `POST /api/items`. Not built.
 
-Images are downscaled in the client before upload. That keeps storage small and keeps every image under the 4 MB limit of the vision models.
+Images are downscaled in the client before upload (≤2048 px). That keeps storage small and keeps every image under the 4 MB limit of the vision models. The client also makes a ~480 px WebP thumbnail (usually 15–40 KB) that the grid shows, so scrolling loads a fraction of the bytes; the full image loads only in the detail view. Saves made from a link on the server have no thumbnail yet and fall back to the full image.
 
 ## 2. Storage
 
@@ -107,7 +107,7 @@ Limits are Cloudflare's Workers Free plan as documented on 2026-12-21. On the fr
 | --- | --- | --- | --- |
 | Worker requests | 100,000/day | ~5 (upload, a few status polls) + 1 per image view not in browser cache | ~10,000+ |
 | Worker CPU | 10 ms per invocation | measured ~20 ms per tagged save (the cron run that tagged 3 saves used 61 ms); Cloudflare let it finish | see the note below |
-| KV writes | 1,000/day | 1 (2 for a video with poster) | ~1,000 |
+| KV writes | 1,000/day | 2: image + thumbnail (3 for a video with poster) | ~500 |
 | KV reads | 100,000/day | 1 per image view not cached (images are served `immutable` for a year) | n/a |
 | KV storage | 1 GB | ~0.2–0.6 MB per downscaled image | ~2,000–4,000 images in total |
 | D1 rows written | 100,000/day | ~20 (item, FTS, tags, events, usage) | ~5,000 |

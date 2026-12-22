@@ -23,6 +23,22 @@ export const shrink = async (blob, maxSide = 2048, maxBytes = 1.5 * 1024 * 1024)
 
 export const dataUrlToBlob = async (dataUrl) => (await fetch(dataUrl)).blob()
 
+/** A small WebP for the grid, about 480 px wide. */
+export const thumbOf = async (blob, width = 480) => {
+  try {
+    const bmp = await createImageBitmap(blob)
+    const scale = Math.min(1, width / bmp.width)
+    const w = Math.max(1, Math.round(bmp.width * scale))
+    const h = Math.max(1, Math.round(bmp.height * scale))
+    const c = new OffscreenCanvas(w, h)
+    c.getContext('2d').drawImage(bmp, 0, 0, w, h)
+    bmp.close()
+    return await c.convertToBlob({ type: 'image/webp', quality: 0.8 })
+  } catch {
+    return null
+  }
+}
+
 export const upload = async ({ blob, poster, fields }) => {
   const { server, token } = await getConfig()
   if (!server || !token) throw new Error('Set your Blipse address and token in the extension options first.')
@@ -30,6 +46,8 @@ export const upload = async ({ blob, poster, fields }) => {
   const ext = (blob.type.split('/')[1] || 'bin').replace('jpeg', 'jpg')
   fd.set('file', blob, `save.${ext}`)
   if (poster) fd.set('poster', poster, 'poster.jpg')
+  const thumb = await thumbOf(poster ?? (blob.type.startsWith('image/') && blob.type !== 'image/gif' ? blob : null)).catch(() => null)
+  if (thumb) fd.set('thumb', thumb, 'thumb.webp')
   for (const [k, v] of Object.entries(fields)) if (v !== undefined && v !== null && v !== '') fd.set(k, String(v))
   const res = await fetch(`${server}/api/items`, { method: 'POST', headers: { authorization: `Bearer ${token}` }, body: fd })
   const body = await res.json().catch(() => ({}))

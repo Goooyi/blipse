@@ -25,14 +25,19 @@ const num = (s: unknown) => {
   return Number.isFinite(n) && n > 0 ? Math.round(n) : null
 }
 
-const insertItem = async (env: Env, id: string, f: SaveFields, media: { key: string | null; type: string | null; size: number | null }) => {
+const insertItem = async (
+  env: Env,
+  id: string,
+  f: SaveFields,
+  media: { key: string | null; type: string | null; size: number | null; thumb?: string | null },
+) => {
   const now = Date.now()
   const source = clean(f.source, 20) ?? sourceFromUrl(f.page_url ?? f.source_url)
   await env.DB.prepare(
-    `INSERT INTO items (id, created_at, updated_at, source, source_url, page_url, title, note, media_key, media_type, media_size, width, height, ai_status)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?, 'pending')`,
+    `INSERT INTO items (id, created_at, updated_at, source, source_url, page_url, title, note, media_key, thumb_key, media_type, media_size, width, height, ai_status)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'pending')`,
   )
-    .bind(id, now, now, source, clean(f.source_url, 2000), clean(f.page_url, 2000), clean(f.title, 300), clean(f.note, 2000), media.key, media.type, media.size, num(f.width), num(f.height))
+    .bind(id, now, now, source, clean(f.source_url, 2000), clean(f.page_url, 2000), clean(f.title, 300), clean(f.note, 2000), media.key, media.thumb ?? null, media.type, media.size, num(f.width), num(f.height))
     .run()
   await reindex(env, id)
   await emitEvent(env, 'item.saved', { id, source, title: clean(f.title, 120), page_url: clean(f.page_url, 300) })
@@ -52,8 +57,15 @@ export const saveUpload = async (env: Env, form: FormData) => {
   if (type.startsWith('video/') && poster instanceof File && poster.size < 4 * 1048576) {
     await store.put(`p/${id}`, await poster.arrayBuffer(), poster.type || 'image/jpeg')
   }
+  // A small thumbnail for the grid, made by the client (no image resizing needed on the server).
+  let thumb: string | null = null
+  const t = form.get('thumb')
+  if (t instanceof File && t.size > 0 && t.size < 512 * 1024 && t.type.startsWith('image/')) {
+    await store.put(`t/${id}`, await t.arrayBuffer(), t.type)
+    thumb = `t/${id}`
+  }
   const f: SaveFields = Object.fromEntries(['source_url', 'page_url', 'title', 'note', 'width', 'height', 'source'].map((k) => [k, form.get(k) as string | null]))
-  await insertItem(env, id, f, { key: `m/${id}`, type, size: file.size })
+  await insertItem(env, id, f, { key: `m/${id}`, type, size: file.size, thumb })
   return id
 }
 
@@ -143,7 +155,7 @@ export const saveFromUrl = async (env: Env, f: SaveFields & { url: string }) => 
 
 export const deleteItem = async (env: Env, id: string) => {
   const store = mediaStore(env)
-  await Promise.allSettled([store.delete(`m/${id}`), store.delete(`p/${id}`)])
+  await Promise.allSettled([store.delete(`m/${id}`), store.delete(`p/${id}`), store.delete(`t/${id}`)])
   await env.DB.batch([
     env.DB.prepare('DELETE FROM tags WHERE item_id = ?').bind(id),
     env.DB.prepare('DELETE FROM board_items WHERE item_id = ?').bind(id),

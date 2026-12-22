@@ -225,12 +225,10 @@ function Card({ item, onOpen }: { item: Item; onOpen: () => void }) {
   const ratio = item.width && item.height ? `${item.width} / ${item.height}` : undefined
   return (
     <div className="card" tabIndex={0} role="button" aria-label={item.title ?? item.description ?? 'Saved item'} onClick={onOpen} onKeyDown={(e) => e.key === 'Enter' && onOpen()}>
-      {item.media_url ? (
-        isVideo ? (
-          item.poster_url ? <img src={item.poster_url} alt="" loading="lazy" style={{ aspectRatio: ratio }} /> : <video src={item.media_url} muted playsInline preload="metadata" />
-        ) : (
-          <img src={item.media_url} alt={item.description ?? ''} loading="lazy" style={{ aspectRatio: ratio }} />
-        )
+      {item.thumb_url ? (
+        <img src={item.thumb_url} alt={item.description ?? ''} loading="lazy" decoding="async" style={{ aspectRatio: ratio }} />
+      ) : isVideo && item.media_url ? (
+        <video src={item.media_url} muted playsInline preload="metadata" />
       ) : (
         <div className="noimg">{item.title ?? item.page_url}</div>
       )}

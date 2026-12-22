@@ -180,7 +180,7 @@ app.post('/api/curator/run', async (c) => c.json(await runCurator(c.env)))
 
 app.get('/media/:id', async (c) => {
   const id = c.req.param('id')
-  const key = c.req.query('poster') ? `p/${id}` : `m/${id}`
+  const key = c.req.query('thumb') ? `t/${id}` : c.req.query('poster') ? `p/${id}` : `m/${id}`
   const got = await mediaStore(c.env).get(key)
   if (!got) return c.text('Not found', 404)
   return new Response(got.body, {

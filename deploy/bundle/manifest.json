@@ -1,5 +1,5 @@
 {
-  "built_at": "2026-12-21T16:26:51.532Z",
+  "built_at": "2026-12-22T01:33:27.694Z",
   "files": [
     {
       "path": "testdata/lumi-lamp.jpg",
@@ -20,15 +20,15 @@
       "type": "image/jpeg"
     },
     {
-      "path": "web/assets/Tooltip-BqsL52NF.js",
+      "path": "web/assets/Tooltip-BspzqZC8.js",
       "size": 3158,
-      "sha256": "87b06d55fe27fadb0ba62756d6a4499a8e670a4e5b0d3fdf9e6daf651f6f53c4",
+      "sha256": "6e4a790ffbf4c99a7e57512e2280271de2ceb7f97103c175a2abe725bae2d7c6",
       "type": "application/javascript"
     },
     {
-      "path": "web/assets/cutText-BmXV8JH-.js",
+      "path": "web/assets/cutText-9U3LqJWU.js",
       "size": 1272,
-      "sha256": "1fb6ce3dfdf6d57565022effcd5a37337712474ea8aaaf17ea75afea85524e68",
+      "sha256": "bf0b39851da944f9e04ac587a98f6b6a2106811d6b1ba244a406fa2a0cfb36fd",
       "type": "application/javascript"
     },
     {
@@ -80,27 +80,27 @@
       "type": "font/woff2"
     },
     {
-      "path": "web/assets/index-B9pp36L9.js",
-      "size": 893388,
-      "sha256": "ca14f972e43edee91f95c034f5f0c702bb76b539e3baca42d1de146e59d4f9a3",
-      "type": "application/javascript"
-    },
-    {
       "path": "web/assets/index-fS5YJqYw.css",
       "size": 388848,
       "sha256": "f0e4b5cf0894472b42672a1f1faa1bb177f0785c2f01ab0ea87ca86921b1b34e",
       "type": "text/css"
     },
     {
+      "path": "web/assets/index-siokVIp0.js",
+      "size": 893799,
+      "sha256": "e6dad714d48881b5c34850c327cfdc8680605ad953e81a4a9baa653b9f554570",
+      "type": "application/javascript"
+    },
+    {
       "path": "web/index.html",
       "size": 1318,
-      "sha256": "cde7f1ab612c8362d5533883053257b5f33e38d33036039783d59feb85ada617",
+      "sha256": "7cfeb9dcdbfd48b80a67b05d3e66854d9fa865ea5753df7eddb818b1002d4cc9",
       "type": "text/html"
     },
     {
       "path": "worker.js",
-      "size": 178603,
-      "sha256": "b7e52df88775a0a10946a0883bdc9d593af9a466b86082d7dfca26b264c24ed4",
+      "size": 178996,
+      "sha256": "1a4df1079a490b79c79c5a307deb885de9a3dbd99b6cbb4ff315558acd63d7b8",
       "type": "application/javascript"
     }
   ]

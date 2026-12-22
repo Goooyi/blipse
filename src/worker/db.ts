@@ -14,6 +14,7 @@ export type ItemRow = {
   title: string | null
   note: string | null
   media_key: string | null
+  thumb_key: string | null
   media_type: string | null
   media_size: number | null
   width: number | null
@@ -34,6 +35,8 @@ export type Item = Omit<ItemRow, 'colors' | 'extracted' | 'ai_raw'> & {
   tags: { tag: string; origin: string; score: number | null }[]
   media_url: string | null
   poster_url: string | null
+  /** Small image for the grid: the thumbnail if one was made, else the poster or the image itself. */
+  thumb_url: string | null
   boards?: string[]
 }
 
@@ -47,6 +50,13 @@ export const toItem = ({ ai_raw: _raw, ...r }: ItemRow, tags: TagRow[]): Item =>
     .map(({ tag, origin, score }) => ({ tag, origin, score })),
   media_url: r.media_key ? `/media/${r.id}` : null,
   poster_url: r.media_type?.startsWith('video/') ? `/media/${r.id}?poster=1` : null,
+  thumb_url: r.thumb_key
+    ? `/media/${r.id}?thumb=1`
+    : r.media_type?.startsWith('video/')
+      ? `/media/${r.id}?poster=1`
+      : r.media_key
+        ? `/media/${r.id}`
+        : null,
 })
 
 const tagsFor = async (env: Env, ids: string[]): Promise<TagRow[]> => {
