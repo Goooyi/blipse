@@ -1,5 +1,5 @@
 {
-  "built_at": "2026-12-22T01:47:44.408Z",
+  "built_at": "2026-12-22T03:00:30.896Z",
   "files": [
     {
       "path": "testdata/lumi-lamp.jpg",
@@ -20,81 +20,21 @@
       "type": "image/jpeg"
     },
     {
-      "path": "web/assets/Tooltip-BwYov0He.js",
-      "size": 3158,
-      "sha256": "fdd7c1cdd08170af226f6c6a2af02f0dfcbf1505698f413e63072ac8cd9c53d9",
-      "type": "application/javascript"
-    },
-    {
-      "path": "web/assets/cutText-rbHJKWEh.js",
-      "size": 1272,
-      "sha256": "b0d2e6fcadcc001c148f05dbbb9ab89e4bc97fa8b395c244fa791e77cace1860",
-      "type": "application/javascript"
-    },
-    {
-      "path": "web/assets/figtree-latin-400-normal-g7Dtegnw.woff2",
-      "size": 11384,
-      "sha256": "8f98dd642986f1fa39c45b89665a57372897c235b36028e0e4a136e43dc5f8ab",
-      "type": "font/woff2"
-    },
-    {
-      "path": "web/assets/figtree-latin-500-normal-BWnGEVsr.woff2",
-      "size": 11432,
-      "sha256": "953a6a4294b1205a1b4d4b9e5529478e8c9e1c5a67a9aa24a551414cd85b6f51",
-      "type": "font/woff2"
-    },
-    {
-      "path": "web/assets/figtree-latin-600-normal-Cv_xCTDl.woff2",
-      "size": 11544,
-      "sha256": "367d713287918784702563518f59239989da815c80d3c7337686b9816635a08b",
-      "type": "font/woff2"
-    },
-    {
-      "path": "web/assets/figtree-latin-700-normal-th6qEP7c.woff2",
-      "size": 11376,
-      "sha256": "7ec4f08d09f91d349917dd6592f6aaae66d8fe1bbd58fa24707961e79236616e",
-      "type": "font/woff2"
-    },
-    {
-      "path": "web/assets/figtree-latin-ext-400-normal-CXAzuTZb.woff2",
-      "size": 6188,
-      "sha256": "3f58126100ed4da09c54adcfb8fa9f642be69101d1e18dc4c0a5489ee9b904c5",
-      "type": "font/woff2"
-    },
-    {
-      "path": "web/assets/figtree-latin-ext-500-normal-Du0rIuHj.woff2",
-      "size": 6156,
-      "sha256": "65f0ca6dc939a76e0d63fd7b1fae1039d0a8963d2ce68a00ec20122a452e3b08",
-      "type": "font/woff2"
-    },
-    {
-      "path": "web/assets/figtree-latin-ext-600-normal-DJlfifZj.woff2",
-      "size": 6240,
-      "sha256": "066f04a662a3b3f740f2e711548003e12c2475375e58a59477aa440c8fd03a17",
-      "type": "font/woff2"
-    },
-    {
-      "path": "web/assets/figtree-latin-ext-700-normal-CS4sQkGV.woff2",
-      "size": 6172,
-      "sha256": "b3252ef48dfbfc51b2e7eecb4de8414dec694c4c83a16ef7afd319796235ef72",
-      "type": "font/woff2"
-    },
-    {
-      "path": "web/assets/index-BmsfGx1M.css",
-      "size": 388976,
-      "sha256": "3ac7149e6df0df76a41c764cd68ec4eb80f5c9fd6faec708744d7764471b9e7f",
+      "path": "web/assets/index-BWRECIQj.css",
+      "size": 9806,
+      "sha256": "fa1fbdce0e53d3e54c1052b341a44ade1af233716a1d225110244c55ba76c02a",
       "type": "text/css"
     },
     {
-      "path": "web/assets/index-S9c8acT7.js",
-      "size": 939213,
-      "sha256": "e2b09118c42fe9803704c6a93fe64a8f129bce2013beee78c82adfe19ff57c89",
+      "path": "web/assets/index-BoZHVj74.js",
+      "size": 357251,
+      "sha256": "7dda8ef3e5fa97ee8e729f6bcd85fe954a10806d653cf0ffb13046954e5be2d9",
       "type": "application/javascript"
     },
     {
       "path": "web/index.html",
       "size": 1318,
-      "sha256": "a4fb3b1b21492018dc381d7fe57389af0fef8658bad8b8ba8afb21b968e57651",
+      "sha256": "19d2745be50417db571e00d7ba9b62e5266d341a70f6a28761f4734c4c1a3f72",
       "type": "text/html"
     },
     {

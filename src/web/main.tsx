@@ -1,7 +1,5 @@
 import { Component, StrictMode, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { Theme } from '@astryxdesign/core/theme'
-import { neutralTheme } from '@astryxdesign/theme-neutral/built'
 import './styles.css'
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client'
 import { App } from './App'
@@ -36,9 +34,7 @@ createRoot(document.getElementById('root')!).render(
           dehydrateOptions: { shouldDehydrateQuery: (q) => q.state.status === 'success' && PERSISTED.has(String(q.queryKey[0])) },
         }}
       >
-        <Theme theme={neutralTheme}>
-          <App />
-        </Theme>
+        <App />
       </PersistQueryClientProvider>
     </Boundary>
   </StrictMode>,
